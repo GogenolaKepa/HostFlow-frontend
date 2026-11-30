@@ -202,7 +202,7 @@ test('landing híbrida y login real con API completamente simulada', {skip: !fs.
       await navegar('/acceso');
       await esperar("!!document.querySelector('.hf-cliente__opciones')");
       assert.deepEqual(await evaluate("[...document.querySelectorAll('.hf-cliente__opciones a')].map(a=>a.getAttribute('href'))"),
-        ['/clientes/login', '/login']);
+        ['/login', '/clientes/login']);
       assert.deepEqual(await evaluate("[...document.querySelectorAll('.hf-publica-cabecera nav a')].map(a=>a.getAttribute('href'))"), ['/#planes','/clientes/registro']);
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
       assert.equal(llamadas.length, antes);

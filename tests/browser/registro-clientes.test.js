@@ -416,6 +416,37 @@ test('registro por correo y verificación con API simulada', {
       assert.equal(solicitudesPost().filter(l => l.ruta.endsWith('/verificar')).length, antes + 1);
     });
 
+    await t.test('la modalidad autónoma pide empresa y dirige el primer acceso al login operativo', async () => {
+      const prueba = { plan: 'inicial', ciclo: 'mensual', dias: 30, cobroAutomatico: false };
+      responderCapacidades = async () => [200, {
+        ...capacidades, modalidadRegistro: 'autonomo', operativa: true, prueba,
+      }];
+      await visitar(formularioRegistro);
+      assert.equal(await evaluate(selectorPlanes), false);
+      await esperar(mensaje('Prueba Inicial de 30 días'));
+      await completar();
+      await llenar('empresa', 'Empresa ficticia');
+      await aceptarUsoDelCorreo();
+      const antes = solicitudesPost().length;
+      await enviar();
+      await esperar(mensaje('Revisá tu correo'));
+      assert.deepEqual(solicitudesPost().slice(antes).map(l => JSON.parse(l.postData)), [{
+        nombre: 'Cliente de prueba', email: 'cliente@example.invalid', empresa: 'Empresa ficticia', password,
+      }]);
+
+      responderEstado = async () => [200, enlaceVigente];
+      responderVerificacion = async () => [200, {
+        completado: true, empresaActivada: true,
+        prueba: { plan: 'inicial', ciclo: 'mensual', cobroAutomatico: false,
+          iniciaEn: '2026-11-30T12:00:00.000Z', venceEn: '2026-12-30T12:00:00.000Z' },
+      }];
+      await visitarVerificacion('#token=' + token, formulario);
+      await llenarVerificacion(password);
+      await enviar();
+      await esperar(mensaje('Tu empresa está activa'));
+      assert.equal(await evaluate('document.querySelector("main a[href=\\"/login\\"]")?.textContent'), 'Ingresá a tu empresa');
+    });
+
     assert.deepEqual(inesperadas, []);
   } finally {
     await navegador.cerrar();

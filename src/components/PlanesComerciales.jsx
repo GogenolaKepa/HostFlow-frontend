@@ -26,8 +26,8 @@ export default function Planes({ ciclo, setCiclo, elegir }) {
         <p className="facturacion-anual">12 meses por el precio de 11 mensualidades.<strong>{descuentoAnual} de ahorro aprox.</strong></p>
         <div className="tarjetas-plan">
           {planes.map(plan => (
-            <div className="tarjeta-plan-area" key={plan.id}>
-              <article className={'tarjeta-plan' + (plan.id === 'profesional' ? ' destacada' : '')}>
+            <article className="tarjeta-plan-area" key={plan.id}>
+              <div className={'tarjeta-plan' + (plan.id === 'profesional' ? ' destacada' : '')}>
                 <span className="plan-etiqueta">{plan.enfoque}</span>
                 <h3>{plan.nombre}</h3>
                 <p>{plan.descripcion}</p>
@@ -38,12 +38,12 @@ export default function Planes({ ciclo, setCiclo, elegir }) {
                 </div>
                 <h4>Herramientas contempladas</h4>
                 <ul>{herramientas.map(texto => <li key={texto}><span aria-hidden="true">✓</span>{texto}</li>)}</ul>
-                <a className={'boton ' + (plan.id === 'profesional' ? 'primario' : 'secundario')}
-                  href="#contacto" onClick={() => elegir(plan.id)}>
+                <span className={'boton ' + (plan.id === 'profesional' ? 'primario' : 'secundario')} aria-hidden="true">
                   Consultar {plan.nombre}<span aria-hidden="true">→</span>
-                </a>
-              </article>
-            </div>
+                </span>
+              </div>
+              <a className="tarjeta-plan-enlace" href="#contacto" aria-label={`Consultar ${plan.nombre}`} onClick={() => elegir(plan.id)} />
+            </article>
           ))}
         </div>
         <p className="aclaracion">Cada suscripción corresponde a una empresa. Los usuarios son personas con acceso al sistema, no huéspedes. El alcance comercial se confirma al coordinar la incorporación. Esta página no activa planes, registra empresas ni realiza cobros.</p>

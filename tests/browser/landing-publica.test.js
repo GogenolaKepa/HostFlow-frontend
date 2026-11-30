@@ -151,11 +151,11 @@ test('landing híbrida y login real con API completamente simulada', {skip: !fs.
         await esperar(`location.hash === '#contacto' && document.querySelector('[name=plan]').value === '${plan}'`);
         assert.equal(await evaluate("document.querySelector('[name=periodicidad]').value"), 'anual');
       }
-      await evaluate("document.querySelector('.tarjeta-plan a').focus()");
+      await evaluate("document.querySelector('.tarjeta-plan-enlace').focus()");
       await command('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
       await command('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
-      assert.ok(await evaluate("document.activeElement.matches('.tarjeta-plan.destacada a:focus-visible')"));
-      assert.equal(await evaluate("getComputedStyle(document.activeElement, '::after').outlineStyle"), 'solid');
+      assert.ok(await evaluate("document.activeElement.matches('.tarjeta-plan.destacada + a:focus-visible')"));
+      assert.equal(await evaluate("getComputedStyle(document.activeElement).outlineStyle"), 'solid');
       await command('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
       await command('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
       await esperar("document.querySelector('[name=plan]').value === 'profesional'");
@@ -172,7 +172,7 @@ test('landing híbrida y login real con API completamente simulada', {skip: !fs.
       assert.match(await evaluate("document.querySelector('.canal-contacto').textContent"), /Recepción de correos habilitada/);
       assert.doesNotMatch(await evaluate("document.querySelector('.canal-contacto').textContent"), /pendiente de confirmación/);
       assert.match(await evaluate("document.querySelector('.canal-contacto p').textContent"), /No lo envía ni confirma su recepción/);
-      await evaluate("document.querySelectorAll('.tarjeta-plan a')[1].click()");
+      await evaluate("document.querySelectorAll('.tarjeta-plan-enlace')[1].click()");
       await llenar('[name=nombre]', 'Persona ficticia');
       await llenar('[name=correo]', 'consulta@example.invalid');
       await llenar('[name=mensaje]', 'Quiero organizar alojamientos de prueba.');

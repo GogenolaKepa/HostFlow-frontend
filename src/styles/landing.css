@@ -137,7 +137,7 @@
 .hf-hibrido .facturacion-anual { font-size: 12px; max-width: 760px; margin: -12px 0 32px; line-height: 1.8; }
 .hf-hibrido .facturacion-anual strong { display: block; color: #BDE4F5; font-size: 12px; margin-top: 5px; }
 .hf-hibrido .tarjetas-plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 23px; }
-.hf-hibrido .tarjeta-plan-area { display: grid; grid-template-columns: minmax(0, 1fr); }
+.hf-hibrido .tarjeta-plan-area { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); }
 .hf-hibrido .tarjeta-plan {
   --sombra-plan: inset 0 0 0 transparent;
   position: relative;
@@ -149,7 +149,7 @@
   border-radius: 13px;
   background: #172C43;
   box-shadow: var(--sombra-plan), 0 0 0 transparent;
-  cursor: pointer;
+  pointer-events: none;
 }
 .hf-hibrido .tarjeta-plan.destacada {
   --sombra-plan: inset 0 3px #9ab7ee;
@@ -171,10 +171,8 @@
 .hf-hibrido .tarjeta-plan li { display: flex; gap: 9px; font-size: 12px; line-height: 1.65; margin-top: 12px; color: #D5E2ED; }
 .hf-hibrido .tarjeta-plan li > span { color: #9AD5F0; }
 .hf-hibrido .tarjeta-plan .boton { width: 100%; font-size: 12px; justify-content: space-between; }
-/* Extiende el enlace nativo al borde de la tarjeta. */
-.hf-hibrido .tarjeta-plan .boton::after { content: ""; position: absolute; inset: -1px; border-radius: 13px; }
-.hf-hibrido .tarjeta-plan .boton:focus-visible { outline: none; }
-.hf-hibrido .tarjeta-plan .boton:focus-visible::after { outline: 3px solid var(--celeste); outline-offset: 4px; }
+/* El enlace cubre la celda fija. La superficie animada no participa del hover. */
+.hf-hibrido .tarjeta-plan-enlace { position: absolute; inset: 0; z-index: 1; border-radius: 13px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .hf-hibrido .tarjeta-plan::before {
     content: "";
@@ -191,10 +189,13 @@
     box-shadow: var(--sombra-plan), 0 12px 30px #080F2099;
   }
   .hf-hibrido .tarjeta-plan-area:hover > .tarjeta-plan::before { opacity: 1; }
-  .hf-hibrido .tarjeta-plan-area > .tarjeta-plan:active { border-color: #D5E4FF; }
+  .hf-hibrido .tarjeta-plan-area:hover .primario { background: #3064b7; border-color: #a2bff1; }
+  .hf-hibrido .tarjeta-plan-area:hover .secundario { background: #213B55; }
+  .hf-hibrido .tarjeta-plan-area:active > .tarjeta-plan { border-color: #D5E4FF; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .hf-hibrido .tarjeta-plan { transition: border-color 240ms ease, box-shadow 240ms ease; }
+  .hf-hibrido .tarjeta-plan { scale: 1; transition: scale 240ms ease, border-color 240ms ease, box-shadow 240ms ease; }
+  .hf-hibrido .tarjeta-plan-area:hover > .tarjeta-plan { scale: 1.02; }
   .hf-hibrido .tarjeta-plan::before { transition: opacity 240ms ease; }
   .hf-hibrido .tarjeta-plan .boton { transition: background-color 240ms ease, border-color 240ms ease; }
 }

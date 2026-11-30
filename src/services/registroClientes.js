@@ -57,6 +57,18 @@ export function crearClienteRegistro({
     return datos.estado;
   }
 
+  async function capacidadesRegistro() {
+    const { estado, datos } = await pedir('capacidades');
+    const autonomo = datos?.modalidadRegistro === 'autonomo';
+    if (estado !== 200 || datos?.version !== 1 || typeof datos.registro !== 'boolean' ||
+        (autonomo ? !datos.registro || datos.operativa !== true || datos.prueba?.plan !== 'inicial' ||
+          datos.prueba?.ciclo !== 'mensual' || datos.prueba?.dias !== 30 || datos.prueba?.cobroAutomatico !== false
+          : datos.operativa !== false || (datos.registro && datos.modalidadRegistro !== 'controlado'))) {
+      throw errorRegistro('CAPACIDADES_INVALIDAS');
+    }
+    return { habilitado: datos.registro, autonomo, prueba: autonomo ? datos.prueba : null };
+  }
+
   return Object.freeze({
     async consultarSesion() {
       const { estado, datos } = await pedir('sesion');
@@ -75,20 +87,14 @@ export function crearClienteRegistro({
       const { estado, datos } = await enviarProtegido('logout', {});
       if (estado !== 200 || datos?.cerrado !== true) throw errorRegistro('CIERRE_NO_CONFIRMADO');
     },
-    async registroHabilitado() {
-      const { estado, datos } = await pedir('capacidades');
-      if (estado !== 200 || datos?.version !== 1 || datos.operativa !== false ||
-          typeof datos.registro !== 'boolean' || (datos.registro && datos.modalidadRegistro !== 'controlado')) {
-        throw errorRegistro('CAPACIDADES_INVALIDAS');
-      }
-      return datos.registro;
-    },
+    capacidadesRegistro,
+    async registroHabilitado() { return (await capacidadesRegistro()).habilitado; },
 
-    async registrar({ email, nombre, password, plan, ciclo }) {
-      if (!PLANES_REGISTRO_V1.includes(plan) || !CICLOS_REGISTRO_V1.includes(ciclo)) {
+    async registrar({ email, nombre, empresa, password, plan, ciclo }) {
+      if (empresa === undefined && (!PLANES_REGISTRO_V1.includes(plan) || !CICLOS_REGISTRO_V1.includes(ciclo))) {
         throw errorRegistro('SELECCION_REGISTRO_INVALIDA');
       }
-      const body = { email, nombre, password, plan, ciclo };
+      const body = empresa === undefined ? { email, nombre, password, plan, ciclo } : { email, nombre, empresa, password };
       const { estado, datos } = await enviarProtegido('registro', body);
       if (estado === 202 && typeof datos?.mensaje === 'string' && datos.mensaje.trim() && !datos.codigo) return;
 
@@ -112,7 +118,15 @@ export function crearClienteRegistro({
 
     async confirmarVerificacion({ token, password }) {
       const { estado, datos } = await enviarProtegido('verificar', { token, password });
-      if (estado === 200 && datos?.completado === true && !datos.codigo) return;
+      if (estado === 200 && datos?.completado === true && !datos.codigo) {
+        if (datos.empresaActivada === undefined) return;
+        const prueba = datos.prueba;
+        if (datos.empresaActivada === true && prueba?.plan === 'inicial' && prueba?.ciclo === 'mensual' &&
+            prueba?.cobroAutomatico === false && Date.parse(prueba.venceEn) - Date.parse(prueba.iniciaEn) === 30 * 86400000) {
+          return prueba;
+        }
+        throw errorRegistro('RESPUESTA_NO_CONFIRMADA', true);
+      }
       if (estado >= 400 && estado < 500 && typeof datos?.codigo === 'string') {
         throw errorRegistro(datos.codigo);
       }

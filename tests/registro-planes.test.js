@@ -49,3 +49,20 @@ test('las selecciones fuera de contrato no llegan a CSRF ni se envían', async t
   }
   assert.equal(transportar.mock.callCount(), 0);
 });
+
+test('el registro autónomo envía empresa y nunca el plan comercial seleccionado', async () => {
+  const solicitudes = [];
+  const prueba = { plan: 'inicial', ciclo: 'mensual', dias: 30, cobroAutomatico: false };
+  const cliente = crearClienteRegistro({ transportar: async (ruta, opciones) => {
+    if (ruta.endsWith('/capacidades')) return Response.json({
+      version: 1, registro: true, operativa: true, modalidadRegistro: 'autonomo', prueba,
+    });
+    if (ruta.endsWith('/csrf')) return Response.json({csrf:'a'.repeat(43)});
+    solicitudes.push(JSON.parse(opciones.body));
+    return Response.json({mensaje:'Respuesta neutral ficticia'},{status:202});
+  } });
+  assert.deepEqual(await cliente.capacidadesRegistro(),{habilitado:true,autonomo:true,prueba});
+  const datos={email:'ficticio@example.invalid',nombre:'Ficticio',empresa:'Empresa de prueba',password:'Clave ficticia suficientemente larga'};
+  await cliente.registrar({...datos,plan:'gestion',ciclo:'anual'});
+  assert.deepEqual(solicitudes,[datos]);
+});

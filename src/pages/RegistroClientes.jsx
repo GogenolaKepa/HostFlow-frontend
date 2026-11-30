@@ -26,6 +26,7 @@ export default function RegistroClientes() {
   const [error, setError] = useState('');
   const [seleccion, setSeleccion] = useState(null);
   const [eligiendoPlan, setEligiendoPlan] = useState(true);
+  const [autonomo, setAutonomo] = useState(false);
   const bloqueo = useRef(false);
   const titulo = useRef(null);
 
@@ -34,8 +35,13 @@ export default function RegistroClientes() {
     if (!cliente) return;
 
     let activo = true;
-    cliente.registroHabilitado().then(
-      habilitado => { if (activo) setEstado(habilitado ? 'habilitado' : 'deshabilitado'); },
+    cliente.capacidadesRegistro().then(
+      capacidades => {
+        if (!activo) return;
+        setAutonomo(capacidades.autonomo);
+        if (capacidades.autonomo) setEligiendoPlan(false);
+        setEstado(capacidades.habilitado ? 'habilitado' : 'deshabilitado');
+      },
       () => { if (activo) setEstado('no-disponible'); },
     );
     return () => { activo = false; };
@@ -57,7 +63,7 @@ export default function RegistroClientes() {
 
   async function enviar(evento) {
     evento.preventDefault();
-    if (estado !== 'habilitado' || eligiendoPlan || !seleccion || bloqueo.current) return;
+    if (estado !== 'habilitado' || (!autonomo && (eligiendoPlan || !seleccion)) || bloqueo.current) return;
 
     const formulario = evento.currentTarget;
     if (!formulario.reportValidity()) return;
@@ -79,7 +85,8 @@ export default function RegistroClientes() {
     setError('');
     try {
       await cliente.registrar({
-        nombre: nombreLimpio, email: email.value, password: password.value, ...seleccion,
+        nombre: nombreLimpio, email: email.value, password: password.value,
+        ...(autonomo ? { empresa: formulario.elements.empresa.value.trim() } : seleccion),
       });
       setEstado('enviado');
     } catch (fallo) {
@@ -97,8 +104,8 @@ export default function RegistroClientes() {
     }
   }
 
-  const conSelector = estado === 'habilitado' && eligiendoPlan;
-  const conFormulario = seleccion && (estado === 'habilitado' || estado === 'bloqueado');
+  const conSelector = estado === 'habilitado' && !autonomo && eligiendoPlan;
+  const conFormulario = (seleccion || autonomo) && (estado === 'habilitado' || estado === 'bloqueado');
   const planElegido = planesParaSeleccion.find(plan => plan.id === seleccion?.plan);
   const encabezado = estado === 'enviado' ? 'Revisá tu correo' : 'Creá tu cuenta';
 
@@ -137,17 +144,24 @@ export default function RegistroClientes() {
           )}
           {conFormulario && (
             <div hidden={conSelector}>
-              <div className="registro-plan-elegido">
+              {autonomo ? <EstadoCliente><strong>Prueba Inicial de 30 días</strong>
+                Hasta 2 propiedades activas y 1 usuario. Sin tarjeta, cargos ni renovación automática.
+              </EstadoCliente> : <div className="registro-plan-elegido">
                 <p><strong>{planElegido.nombre}</strong><span>{precioPlan(planElegido, seleccion.ciclo)} · {ciclosParaSeleccion[seleccion.ciclo]}</span></p>
                 <button type="button" onClick={cambiarPlan} disabled={enviando || estado === 'bloqueado'}>
                   Cambiar plan y ciclo
                 </button>
-              </div>
-              <p>Usá la dirección de tu invitación. Te enviaremos un enlace para verificarla.</p>
+              </div>}
+              <p>{autonomo ? 'Te enviaremos un enlace para verificar tu correo y activar tu empresa.' :
+                'Usá la dirección de tu invitación. Te enviaremos un enlace para verificarla.'}</p>
               <form aria-label="Registro por correo" method="post" onSubmit={enviar}>
                 <fieldset disabled={conSelector || enviando || estado === 'bloqueado'}>
                   <label htmlFor="registro-nombre">Tu nombre</label>
                   <input id="registro-nombre" name="nombre" autoComplete="name" maxLength={120} required />
+                  {autonomo && <>
+                    <label htmlFor="registro-empresa">Nombre de tu empresa</label>
+                    <input id="registro-empresa" name="empresa" autoComplete="organization" maxLength={120} required />
+                  </>}
 
                   <label htmlFor="registro-email">Correo electrónico</label>
                   <input id="registro-email" name="email" type="email" autoComplete="email" maxLength={254}

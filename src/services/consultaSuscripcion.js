@@ -30,14 +30,17 @@ export async function listarEmpresasSuscripcion(api, signal) {
 }
 
 function validarResumen(datos, idEmpresa) {
-  const { empresaId, plan, ciclo, consumo } = datos ?? {};
+  const { empresaId, plan, ciclo, consumo, pruebaInicial } = datos ?? {};
   if (empresaId !== idEmpresa || !planesV1.includes(plan?.codigo) || !textoValido(plan.nombre) ||
       !natural(plan.propiedades) || plan.propiedades === 0 ||
       !natural(plan.usuarios) || plan.usuarios === 0 ||
       typeof ciclo !== 'string' || !Object.hasOwn(nombreCiclo, ciclo) ||
       !natural(consumo?.propiedades) || !natural(consumo.usuarios) ||
       !natural(consumo.invitacionesPendientes) || !natural(consumo.usuariosOcupados) ||
-      consumo.usuariosOcupados !== consumo.usuarios + consumo.invitacionesPendientes) {
+      consumo.usuariosOcupados !== consumo.usuarios + consumo.invitacionesPendientes ||
+      (pruebaInicial !== undefined && (plan.codigo !== 'inicial' || ciclo !== 'mensual' ||
+        pruebaInicial?.cobroAutomatico !== false ||
+        Date.parse(pruebaInicial.venceEn) - Date.parse(pruebaInicial.iniciaEn) !== 30 * 86400000))) {
     throw errorConsulta('SUSCRIPCION_NO_ACREDITADA');
   }
   return {
@@ -50,6 +53,7 @@ function validarResumen(datos, idEmpresa) {
     usuariosActivos: consumo.usuarios,
     invitacionesPendientes: consumo.invitacionesPendientes,
     cuposUsuariosOcupados: consumo.usuariosOcupados,
+    ...(pruebaInicial && { vencePrueba: pruebaInicial.venceEn }),
   };
 }
 

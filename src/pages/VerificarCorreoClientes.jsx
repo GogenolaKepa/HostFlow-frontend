@@ -39,6 +39,7 @@ export default function VerificarCorreoClientes({ token }) {
   const [estado, setEstado] = useState(() => !token ? 'invalido' : cliente ? 'cargando' : 'no-disponible');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
+  const [prueba, setPrueba] = useState(null);
   const consulta = useRef(null);
   const bloqueo = useRef(false);
 
@@ -72,7 +73,8 @@ export default function VerificarCorreoClientes({ token }) {
     setEnviando(true);
     setError('');
     try {
-      await cliente.confirmarVerificacion({ token, password });
+      const resultado = await cliente.confirmarVerificacion({ token, password });
+      setPrueba(resultado ?? null);
       setEstado('verificado');
     } catch (fallo) {
       setError(mensajeConfirmacion(fallo));
@@ -89,10 +91,17 @@ export default function VerificarCorreoClientes({ token }) {
           <h1 id="titulo-verificacion">{estado === 'verificado' ? 'Correo verificado' : 'Verificá tu correo'}</h1>
           {estado === 'cargando' && <EstadoCliente tipo="cargando">Comprobando tu enlace…</EstadoCliente>}
           {MENSAJES[estado] && <EstadoCliente tipo="error">{MENSAJES[estado]}</EstadoCliente>}
-          {estado === 'verificado' && <>
+          {estado === 'verificado' && (prueba ? <>
+            <EstadoCliente tipo="exito"><strong>Tu empresa está activa</strong>
+              La prueba Inicial vence el {new Intl.DateTimeFormat('es-AR', {
+                dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires',
+              }).format(new Date(prueba.venceEn))}, hora argentina. Tu acceso operativo vence en esa fecha. La prueba no genera cargos.
+            </EstadoCliente>
+            <a className="hf-cliente__boton" href="/login">Ingresá a tu empresa</a>
+          </> : <>
             <EstadoCliente tipo="exito">Tu cuenta fue creada. Ya podés iniciar sesión para consultar el estado de tu espacio.</EstadoCliente>
             <a className="hf-cliente__boton" href="/clientes/login">Ingresá a tu cuenta de cliente</a>
-          </>}
+          </>)}
           {error && <EstadoCliente tipo="error">{error}</EstadoCliente>}
           {(estado === 'vigente' || estado === 'bloqueado') && (
             <form method="post" onSubmit={confirmar}>

@@ -101,11 +101,16 @@ function ConsumoEmpresa({ api, empresa, detalle }) {
       <dl className="hf-suscripcion__grilla">
         <div className="hf-suscripcion__tarjeta">
           <dt>Plan actual</dt>
-          <dd>{datos.nombrePlan}</dd>
+          <dd>{datos.vencePrueba ? `Prueba ${datos.nombrePlan}` : datos.nombrePlan}</dd>
           <dd className="hf-suscripcion__detalle">
             Ciclo {datos.ciclo.toLowerCase()}
             {detalle && <span className="hf-suscripcion__badge hf-suscripcion__badge--activa">Activa</span>}
           </dd>
+          {datos.vencePrueba && <dd className="hf-suscripcion__detalle">
+            Hasta el {new Intl.DateTimeFormat('es-AR', {
+              dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires',
+            }).format(new Date(datos.vencePrueba))}, hora argentina. Sin cargo automático.
+          </dd>}
         </div>
         <div className="hf-suscripcion__tarjeta">
           <dt>Propiedades activas</dt>

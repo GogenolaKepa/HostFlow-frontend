@@ -81,6 +81,7 @@ test("navegador real: sesiones, cuentas, perfil, movil y regresion con API aisla
   const soloApariencia = process.env.HOSTFLOW_TEST_APARIENCIA_ONLY === '1';
   const soloPreferencias = process.env.HOSTFLOW_TEST_PREFERENCIAS_ONLY === '1';
   const soloMiPlan = process.env.HOSTFLOW_TEST_MI_PLAN_ONLY === '1';
+  const soloAltaPropiedad = process.env.HOSTFLOW_TEST_ALTA_PROPIEDAD_ONLY === '1';
   const soloIngresos = process.env.HOSTFLOW_TEST_INGRESOS_ONLY === '1';
   let modoIngresos = 'pendiente';
   let modoSuscripcion = 'vigente';
@@ -116,7 +117,7 @@ test("navegador real: sesiones, cuentas, perfil, movil y regresion con API aisla
   const requests = []; const excepciones = []; const modulosCliente = [];
   try {
     vite = await createServer({ configFile: false, envDir: false, cacheDir: cache.ruta, plugins: [react()],
-      define: { 'import.meta.env.VITE_CONSULTA_SUSCRIPCION': JSON.stringify(soloMiPlan ? '1' : '0') },
+      define: { 'import.meta.env.VITE_CONSULTA_SUSCRIPCION': JSON.stringify(soloMiPlan || soloAltaPropiedad ? '1' : '0') },
       server: { host: "127.0.0.1", port: 0, ws: false, watch: null } });
     await vite.listen();
     const base = `http://127.0.0.1:${vite.httpServer.address().port}`;
@@ -167,7 +168,7 @@ test("navegador real: sesiones, cuentas, perfil, movil y regresion con API aisla
     const sesion = () => ({ token, usuario: { ...current, ...(sinNotificaciones?{permisos:current.permisos.filter(p=>!p.startsWith('notificaciones.'))}:{}), debeCambiarPassword: obligatorio }, expiraEn: expiry() });
 
     function api(method, ruta, body, params) {
-      if (soloMiPlan && ruta.startsWith('/suscripcion/')) {
+      if ((soloMiPlan || soloAltaPropiedad) && ruta.startsWith('/suscripcion/')) {
         if (method === 'GET' && ruta.endsWith('/capacidades')) return [200, capacidades];
         if (method === 'GET' && ruta.endsWith('/empresas')) return [200, empresas.slice(0, 1)];
         if (method === 'POST' && ruta.endsWith('/contexto') && body.idEmpresa === datosCosta.empresaId) {
@@ -177,7 +178,9 @@ test("navegador real: sesiones, cuentas, perfil, movil y regresion con API aisla
           if (modoSuscripcion === 'ausente') return [404, { codigo: 'SUSCRIPCION_NO_DISPONIBLE' }];
           if (modoSuscripcion === 'denegada') return [403, { codigo: 'SIN_PERMISO' }];
           if (modoSuscripcion === 'error') return [503, { codigo: 'SUSCRIPCION_NO_ACREDITADA' }];
-          return [200, datosCosta];
+          return [200, soloAltaPropiedad
+            ? {...datosCosta, consumo: {...datosCosta.consumo, propiedades: jornada.snapshot().propiedades.length}}
+            : datosCosta];
         }
         return [404, { codigo: 'RECURSO_NO_ENCONTRADO' }];
       }
@@ -654,6 +657,48 @@ test("navegador real: sesiones, cuentas, perfil, movil y regresion con API aisla
         assert.equal(await evaluate(`${tarjeta}.querySelectorAll('button').length`),0);
         assert.ok(!requests.slice(previas).some(({ruta})=>ruta==='/monedas/resumen'));
         assert.deepEqual(excepciones, []);
+      });
+      return;
+    }
+    if (soloAltaPropiedad) {
+      await t.test('Alta con tarifa en modo de solo lectura y cupo agotado', async () => {
+        fase = 'alta con tarifa';
+        jornada.configurar({jornadaMonetaria:true, escrituraJornada:false, altaPropiedadConTarifa:true, cupoPropiedades:2});
+        const boton = (nombre, raiz='.main') => evaluate(`[...document.querySelectorAll(${JSON.stringify(raiz+' button')})].find(b=>b.textContent.trim()===${JSON.stringify(nombre)}).click()`);
+        await login();
+        await esperar(inicioVisible);
+        const plan = async usados => {
+          await click('.sidebar-settings');
+          await esperar("!!document.querySelector('.settings-nav')");
+          await boton('Mi plan','.settings-nav');
+          await esperar(`document.querySelector('progress[aria-label="Propiedades activas"]')?.value === ${usados}`);
+        };
+        await plan(1);
+        await boton('Propiedades','.sidebar-nav');
+        await esperar("!!document.querySelector('.property-card')");
+        const alta = async nombre => {
+          await boton('Nueva propiedad');
+          for(const [campo,valor] of Object.entries({nombre,direccion:'Calle de prueba 50',ciudad:'Ciudad',provincia:'Provincia',capacidadMaxima:'2',precioBase:'99.99'})) {
+            await fill(`input[name=${campo}]`,valor);
+          }
+          await evaluarMoneda();
+          await evaluate("document.querySelector('input[name=nombre]').form.requestSubmit()");
+          await esperar("!!document.querySelector('dialog[open]')");
+          await boton('Confirmar','dialog[open]');
+        };
+        const evaluarMoneda = () => evaluate("(()=>{const e=document.querySelector('#propiedad-moneda');if(e.disabled)throw Error('Moneda deshabilitada');e.value='USD';e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+        await alta('Alta ficticia con tarifa');
+        await esperar("document.querySelector('.property-card:nth-child(2)') && document.querySelector('.properties-grid').textContent.includes('Alta ficticia con tarifa')");
+        const solicitud = requests.find(r=>r.method==='POST'&&r.ruta==='/monedas/propiedades');
+        assert.deepEqual(Object.keys(solicitud.body).sort(), ['confirmar','moneda','precio','propiedad']);
+        assert.equal(solicitud.body.moneda,'USD');
+        await alta('Alta ficticia sin cupo');
+        await esperar("document.querySelector('.propiedades-page .error')?.textContent.includes('máximo de propiedades activas')");
+        assert.equal(await evaluate("document.querySelector('input[name=nombre]').value"),'Alta ficticia sin cupo');
+        assert.equal(await evaluate("!!document.querySelector('input[name=nombre]').form.querySelector('button[type=submit]:disabled')"),false);
+        await boton('Cancelar');
+        if (await evaluate("!!document.querySelector('dialog[open]')")) await boton('Descartar y continuar','dialog[open]');
+        await plan(2);
       });
       return;
     }

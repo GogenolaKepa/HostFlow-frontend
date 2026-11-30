@@ -21,7 +21,7 @@ export function crearApiJornadaMonetaria(){
   fechaAcuerdo:anterior?.fechaAcuerdo||new Date().toISOString(),fijadoEn:null,valorAplicado:null,equivalenteARS:null});
  function responder(method,ruta,body,params,usuario){
   if(!activo)return undefined;
-  if(ruta==='/monedas/estado')return [200,{activado:true,escritura:s.escritura,reservas:true,acuerdosEscritura:s.escritura,persistencia:'sql',fechaNegocio:hoy(),fuentes:[{id:'BCRA',disponible:true},{id:'MANUAL',disponible:true},{id:'BNA',disponible:false}]}];
+  if(ruta==='/monedas/estado')return [200,{activado:true,escritura:s.escritura,...(s.alta===undefined?{}:{altaPropiedadConTarifa:s.alta}),reservas:true,acuerdosEscritura:s.escritura,persistencia:'sql',fechaNegocio:hoy(),fuentes:[{id:'BCRA',disponible:true},{id:'MANUAL',disponible:true},{id:'BNA',disponible:false}]}];
   if(ruta==='/monedas/tarifas'&&method==='GET')return [200,{tarifas:clonar([...s.tarifas.values()])}];
   if(ruta==='/monedas/alertas')return [200,{disponible:true,alertas:[...s.tarifas.values()].map(t=>alertaTarifa(t,s.config,hoy())).filter(Boolean)}];
   if(ruta==='/monedas/resumen'){
@@ -48,7 +48,8 @@ export function crearApiJornadaMonetaria(){
    s.config={...(body.fuente==='BCRA'?s.cotizacion:{fuente:'MANUAL',tipo:'MANUAL',valor:body.valor,fecha:hoy(),consultadaEn:new Date().toISOString(),horaPublicacion:null}),versionRegistro:revision(),idAutor:usuario.idUsuario};return [200,{configuracion:clonar(s.config)}];
   }
   if(ruta==='/monedas/propiedades'&&method==='POST'){
-   if(usuario.rol!=='Administrador')return [403,{mensaje:'Sin permiso.'}];if(!s.escritura)return [503,{mensaje:'Solo lectura.'}];
+   if(usuario.rol!=='Administrador')return [403,{mensaje:'Sin permiso.'}];if(!(s.alta??s.escritura))return [503,{mensaje:'Solo lectura.'}];
+   if(s.cupo!==undefined&&s.propiedades.length>=s.cupo)return [409,{codigo:'CUPO_PROPIEDADES_AGOTADO'}];
    if(body.confirmar!==true||!['ARS','USD'].includes(body.moneda)||typeof body.precio!=='string')return [400,{mensaje:'Contrato monetario inválido.'}];
    const idPropiedad=50+s.propiedades.filter(p=>p.idPropiedad>=50).length;
    const tarifa={idPropiedad,nombre:body.propiedad.nombre,moneda:body.moneda,precio:decimal(unidades(body.precio)),versionRegistro:revision(),referencia:clonar(s.config)};
@@ -99,5 +100,5 @@ export function crearApiJornadaMonetaria(){
   }
   return undefined;
  }
- return {responder,esActiva:()=>activo,configurar(v){if(Object.hasOwn(v,'jornadaMonetaria')){if(v.jornadaMonetaria&&!activo)reset();activo=v.jornadaMonetaria;}if(activo){if(Object.hasOwn(v,'escrituraJornada'))s.escritura=v.escrituraJornada;if(Object.hasOwn(v,'falloAcuerdoJornada'))s.fallo=v.falloAcuerdoJornada;if(Object.hasOwn(v,'falloAltaJornada'))s.falloAlta=v.falloAltaJornada;if(Object.hasOwn(v,'lecturaAcuerdoTardiaJornada'))s.lecturaTardia=v.lecturaAcuerdoTardiaJornada;if(Object.hasOwn(v,'cotizacionAnteriorJornada'))s.anterior=v.cotizacionAnteriorJornada;}},snapshot:()=>activo?clonar({propiedades:s.propiedades,tarifas:[...s.tarifas.values()],reservas:s.reservas,acuerdos:[...s.acuerdos.values()],eventos:[...s.eventos]}):null};
+ return {responder,esActiva:()=>activo,configurar(v){if(Object.hasOwn(v,'jornadaMonetaria')){if(v.jornadaMonetaria&&!activo)reset();activo=v.jornadaMonetaria;}if(activo){if(Object.hasOwn(v,'altaPropiedadConTarifa'))s.alta=v.altaPropiedadConTarifa;if(Object.hasOwn(v,'cupoPropiedades'))s.cupo=v.cupoPropiedades;if(Object.hasOwn(v,'escrituraJornada'))s.escritura=v.escrituraJornada;if(Object.hasOwn(v,'falloAcuerdoJornada'))s.fallo=v.falloAcuerdoJornada;if(Object.hasOwn(v,'falloAltaJornada'))s.falloAlta=v.falloAltaJornada;if(Object.hasOwn(v,'lecturaAcuerdoTardiaJornada'))s.lecturaTardia=v.lecturaAcuerdoTardiaJornada;if(Object.hasOwn(v,'cotizacionAnteriorJornada'))s.anterior=v.cotizacionAnteriorJornada;}},snapshot:()=>activo?clonar({propiedades:s.propiedades,tarifas:[...s.tarifas.values()],reservas:s.reservas,acuerdos:[...s.acuerdos.values()],eventos:[...s.eventos]}):null};
 }

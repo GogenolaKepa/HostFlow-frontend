@@ -24,6 +24,15 @@ function Propiedades({onVerMonedas}={}) {
   const tienePermiso = usePermisos();
   const {protector}=useProtectorBorradores();
   const {estado:estadoMonedas,tarifas,recargar:recargarMonedas}=useMonedas();
+  const capacidadAlta = estadoMonedas?.altaPropiedadConTarifa;
+  const altaConTarifa = capacidadAlta === true || estadoMonedas?.activado === true;
+  // El contrato anterior solo informaba escritura. Una capacidad explícita prevalece.
+  const altaPermitida = altaConTarifa
+    ? (capacidadAlta === undefined ? estadoMonedas?.escritura === true : capacidadAlta === true)
+    : estadoMonedas?.activado === false;
+  const avisoAlta = estadoMonedas
+    ? 'El alta con tarifa no está habilitada para esta sesión.'
+    : 'No se pudo comprobar todavía si el alta está disponible.';
   const [monedaNueva,setMonedaNueva]=useState(''),[confirmarPrecio,setConfirmarPrecio]=useState(false),[guardandoPropiedad,setGuardandoPropiedad]=useState(false),[recargaNecesaria,setRecargaNecesaria]=useState(false);
   const envioPropiedad=useRef(false);
   const consultaPropiedades=useRef(null);
@@ -612,8 +621,8 @@ function Propiedades({onVerMonedas}={}) {
     if(envioPropiedad.current||recargaNecesaria)return;
     setError('');setMensaje('');
     const datos={nombre:formulario.nombre.trim(),tipo:formulario.tipo,direccion:formulario.direccion.trim(),ciudad:formulario.ciudad.trim(),provincia:formulario.provincia.trim(),capacidadMaxima:Number(formulario.capacidadMaxima),estado:formulario.estado};
-    if(!idPropiedadEditando&&estadoMonedas?.activado){
-      if(!estadoMonedas.escritura){setError('Las tarifas están en modo de solo lectura. No se creó la propiedad.');return;}
+    if(!idPropiedadEditando&&(!tienePermiso('propiedades.gestionar')||!altaPermitida)){setError(avisoAlta);return;}
+    if(!idPropiedadEditando&&altaConTarifa){
       if(!['ARS','USD'].includes(monedaNueva)){setError('Elegí explícitamente la moneda de la tarifa.');return;}
       if(!confirmado){setConfirmarPrecio(true);return;}
     }
@@ -623,7 +632,7 @@ function Propiedades({onVerMonedas}={}) {
       if(idPropiedadEditando){
         const {data}=await api.put('/propiedades/'+idPropiedadEditando,datos);comprobar(data?.propiedad);
         setMensaje('Propiedad modificada correctamente.');
-      }else if(estadoMonedas?.activado){
+      }else if(altaConTarifa){
         const {data}=await api.post('/monedas/propiedades',{propiedad:datos,moneda:monedaNueva,precio:String(formulario.precioBase),confirmar:true});
         comprobar(data?.propiedad);
         if(!data.propiedad?.idPropiedad||data.propiedad.monedaBase!==monedaNueva){setRecargaNecesaria(true);throw Error('No se recibió confirmación completa. Recargá antes de reintentar.');}
@@ -635,6 +644,10 @@ function Propiedades({onVerMonedas}={}) {
       }
       limpiarFormulario();await obtenerPropiedades();
     }catch(error){
+      if(error.response?.status===409&&error.response.data?.codigo==='CUPO_PROPIEDADES_AGOTADO'){
+        setError('Alcanzaste el máximo de propiedades activas de tu plan. Podés consultar el cupo en Configuración → Mi plan.');
+        return;
+      }
       if(!error.response||error.response.status>=500||error.response?.data?.codigo==='OPERACION_RESULTADO_INCIERTO'||error.response?.status===409)setRecargaNecesaria(true);
       setError(error.response?.data?.mensaje||error.message||'No se pudo guardar la propiedad.');
     }finally {envioPropiedad.current=false;setGuardandoPropiedad(false);setConfirmarPrecio(false);}
@@ -3371,7 +3384,19 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    {idPropiedadEditando?<><p>El precio vigente se revisa únicamente en Monedas y cotizaciones. Este formulario modifica los datos de la propiedad.</p>{onVerMonedas&&<button type="button" className="secondary-button" onClick={onVerMonedas}>Revisar tarifa y moneda</button>}</>:<><label htmlFor="propiedad-moneda">Moneda original</label><select id="propiedad-moneda" value={estadoMonedas?.activado?monedaNueva:''} disabled={!estadoMonedas?.escritura||guardandoPropiedad} required={estadoMonedas?.activado===true} onChange={e=>setMonedaNueva(e.target.value)}><option value="">{estadoMonedas?.activado?'Elegí ARS o USD':'Moneda no declarada — esquema pendiente'}</option><option>ARS</option><option>USD</option></select><p>{estadoMonedas?.activado?'La propiedad y su tarifa se confirman juntas.':'El alta anterior conserva un precio sin moneda; no se simula una tarifa persistida.'}</p></>}
+                    {idPropiedadEditando ? <>
+                      <p>El precio vigente se revisa únicamente en Monedas y cotizaciones. Este formulario modifica los datos de la propiedad.</p>
+                      {onVerMonedas && <button type="button" className="secondary-button" onClick={onVerMonedas}>Revisar tarifa y moneda</button>}
+                    </> : <>
+                      <label htmlFor="propiedad-moneda">Moneda original</label>
+                      <select id="propiedad-moneda" value={altaConTarifa ? monedaNueva : ''}
+                        disabled={!altaConTarifa || !altaPermitida || guardandoPropiedad || recargaNecesaria}
+                        required={altaConTarifa} onChange={e => setMonedaNueva(e.target.value)}>
+                        <option value="">{altaConTarifa ? 'Elegí ARS o USD' : 'Moneda no declarada — esquema pendiente'}</option>
+                        <option>ARS</option><option>USD</option>
+                      </select>
+                      <p>{!altaPermitida ? avisoAlta : altaConTarifa ? 'La propiedad y su tarifa se confirman juntas.' : 'El alta anterior conserva un precio sin moneda; no se simula una tarifa persistida.'}</p>
+                    </>}
                     {recargaNecesaria&&<p role="alert">Recargá los datos antes de volver a guardar.</p>}
                   </div>
 
@@ -3407,7 +3432,7 @@ function Propiedades({onVerMonedas}={}) {
                 <div className="form-actions">
                   <button
                     type="submit"
-                    disabled={guardandoPropiedad||recargaNecesaria}
+                    disabled={guardandoPropiedad||recargaNecesaria||(!idPropiedadEditando&&!altaPermitida)}
                     className="primary-button"
                   >
                     {idPropiedadEditando

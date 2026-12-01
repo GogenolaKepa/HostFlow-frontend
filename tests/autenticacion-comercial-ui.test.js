@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {emailValido,tokenValido,retirarTokenDelEnlace,crearClienteComercial,MENSAJE_NEUTRAL,validarPasswordNueva} from '../src/services/autenticacionComercial.js';
+import {crearConexionComercial} from '../src/services/conexionComercialPreparada.js';
 test('validaciones comparten política de contraseña y normalizan email sin almacenar token',()=>{
   assert.ok(emailValido(' usuario@example.invalid ')); assert.ok(!emailValido('sin-correo')); assert.ok(!tokenValido('corto'));
   const token='a'.repeat(43); let reemplazo;
@@ -37,4 +38,49 @@ test('listado exige página declarada y no confunde un contrato incompleto con u
   assert.deepEqual(await c.listar(undefined,2),{invitaciones:[],pagina:2,hayMas:false});
   const incompleto=crearClienteComercial(async()=>({status:200,data:{invitaciones:[]}}));
   await assert.rejects(incompleto.listar(),e=>e.codigo==='RESPUESTA_INVALIDA');
+});
+
+test('el cliente de equipo conserva rutas, cuerpos y separación de autenticación del contrato', async () => {
+  const llamadas=[];
+  const ejemplo='https://hostflow.example.invalid';
+  const base='/api/cuentas-comerciales/equipo/invitaciones';
+  const id='12345678-1234-1234-1234-123456789abc';
+  const token='a'.repeat(43);
+  const conexion=crearConexionComercial({origen:ejemplo,obtenerToken:()=> 'sesion-ficticia',
+    transportar:async (url, opciones)=>{
+      const ruta=new URL(url).pathname + new URL(url).search;
+      llamadas.push({ruta,metodo:opciones.method,body:opciones.body&&JSON.parse(opciones.body),auth:opciones.headers.Authorization});
+      if(ruta.endsWith('/capacidades'))return Response.json({version:1,recuperacion:true,invitaciones:false,invitacionesEquipo:true});
+      if(opciones.method==='GET')return Response.json({pagina:2,hayMas:false,invitaciones:[]});
+      if(ruta===base||ruta.endsWith('/reenviar'))return Response.json({mensaje:'Respuesta neutral'},{status:202});
+      return new Response(null,{status:204});
+    },
+  });
+  assert.deepEqual(await conexion.capacidades(),{recuperacion:true,invitaciones:false,invitacionesEquipo:true});
+  await conexion.clienteEquipo.listar(undefined,2);
+  await conexion.clienteEquipo.invitar(' Persona ',' ALTA@example.invalid ');
+  await conexion.clienteEquipo.reenviar(id.toUpperCase());
+  await conexion.clienteEquipo.revocar(id);
+  await conexion.clienteEquipo.validar('invitaciones',token);
+  await conexion.clienteEquipo.confirmar('invitaciones',token,'contraseña de prueba');
+  await conexion.cliente.validar('recuperacion',token);
+  assert.deepEqual(llamadas.slice(1),[
+    {ruta:base+'?pagina=2',metodo:'GET',auth:'Bearer sesion-ficticia',body:undefined},
+    {ruta:base,metodo:'POST',auth:'Bearer sesion-ficticia',body:{nombre:'Persona',email:'alta@example.invalid'}},
+    {ruta:base+'/'+id+'/reenviar',metodo:'POST',auth:'Bearer sesion-ficticia',body:{}},
+    {ruta:base+'/'+id+'/revocar',metodo:'POST',auth:'Bearer sesion-ficticia',body:{}},
+    {ruta:base+'/validar',metodo:'POST',auth:undefined,body:{token}},
+    {ruta:base+'/confirmar',metodo:'POST',auth:undefined,body:{token,passwordNueva:'contraseña de prueba'}},
+    {ruta:'/api/cuentas-comerciales/recuperacion/validar',metodo:'POST',auth:undefined,body:{token}},
+  ]);
+});
+
+test('equipo distingue cupo de suscripción e incertidumbre sin reenviar automáticamente', async () => {
+  for (const [status,codigo,esperado] of [[409,'CUPO_USUARIOS_AGOTADO','CUPO_USUARIOS_AGOTADO'],
+    [409,'SUSCRIPCION_NO_VIGENTE','SUSCRIPCION_NO_VIGENTE'],[429,'LIMITE_SOLICITUDES','LIMITE'],[503,'','INCIERTO']]) {
+    let llamadas=0;
+    const c=crearClienteComercial(async()=>{llamadas++;return {status,data:{codigo}};},{equipo:true});
+    await assert.rejects(c.invitar('Persona','alta@example.invalid'),error=>error.codigo===esperado);
+    assert.equal(llamadas,1);
+  }
 });

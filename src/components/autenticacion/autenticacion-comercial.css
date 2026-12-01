@@ -46,6 +46,12 @@
 .ac-contacto form { max-width:560px; }
 .ac-gestion header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin-bottom:30px; }
 .ac-gestion-grid { display:grid; grid-template-columns:minmax(260px,.8fr) minmax(0,1.3fr); gap:24px; }
+.ac-gestion > header h2 { margin:0; color:var(--hf-text); }
+.ac-gestion .ac-card { min-width:0; }
+.ac-gestion .ac-card h3 { margin:0; color:var(--hf-text); font-size:17px; }
+.ac-cupo { margin:14px 0; padding:12px 14px; border:1px solid var(--hf-info-border); border-radius:10px; background:var(--hf-info-soft); color:var(--hf-info-text); font-size:14px; }
+.ac-cupo p { margin:6px 0 0; }
+.ac-invitaciones button { min-height:40px; }
 .ac-card h2 { font-size:21px; letter-spacing:-.025em; margin:0 0 15px; }
 .ac-lista-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:25px; }
 .ac-lista-header h2 { margin:0; }

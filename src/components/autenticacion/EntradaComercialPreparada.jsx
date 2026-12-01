@@ -10,10 +10,11 @@ export function EntradaComercialPreparada({entrada,conexion,volver,usuario}){
   const recuperacion=['solicitar','recuperacion'].includes(entrada?.tipo);
   if(estado.cargando)return <MarcoCuenta volver={volver} recuperacion={recuperacion}><div className="ac-validando" role="status"><span className="ac-linea"/><h2>Preparando tu acceso</h2></div></MarcoCuenta>;
   const invitacion=['invitaciones','gestion'].includes(entrada?.tipo);
-  if(!estado.capacidades?.[entrada?.tipo==='contacto'?'contactos':invitacion?'invitaciones':'recuperacion'])return <MarcoCuenta volver={volver} recuperacion={recuperacion}><h2>{recuperacion?'Recuperación no disponible':'Este acceso aún no está disponible'}</h2><p>{recuperacion?'Podés volver al inicio de sesión o intentarlo más tarde.':'Contactá al administrador de tu equipo para continuar.'}</p></MarcoCuenta>;
+  const equipo = entrada?.tipo === 'invitaciones' && estado.capacidades?.invitacionesEquipo === true;
+  if(!equipo&&!estado.capacidades?.[entrada?.tipo==='contacto'?'contactos':invitacion?'invitaciones':'recuperacion'])return <MarcoCuenta volver={volver} recuperacion={recuperacion}><h2>{recuperacion?'Recuperación no disponible':invitacion?'Invitación no disponible':'Este acceso aún no está disponible'}</h2><p>{recuperacion?'Podés volver al inicio de sesión o intentarlo más tarde.':'Contactá al administrador de tu equipo para continuar.'}</p></MarcoCuenta>;
   if(entrada.tipo==='contacto')return <ConfirmarContacto key={entrada.tokenInicial} cliente={conexion.cliente} tokenInicial={entrada.tokenInicial} volver={volver}/>;
   if(entrada.tipo==='gestion')return <GestionInvitaciones cliente={conexion.cliente} usuario={usuario}/>;
   if(entrada.tipo==='solicitar')return <SolicitarRecuperacion cliente={conexion.cliente} volver={volver}/>;
   if(!['recuperacion','invitaciones'].includes(entrada.tipo))return null;
-  return <ConfirmarCuenta key={entrada.tipo+':'+entrada.tokenInicial} tipo={entrada.tipo} tokenInicial={entrada.tokenInicial} cliente={conexion.cliente} volver={volver}/>;
+  return <ConfirmarCuenta key={entrada.tipo+':'+entrada.tokenInicial} tipo={entrada.tipo} tokenInicial={entrada.tokenInicial} cliente={equipo ? conexion.clienteEquipo : conexion.cliente} equipo={equipo} volver={volver}/>;
 }

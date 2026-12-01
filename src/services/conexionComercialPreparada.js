@@ -23,7 +23,7 @@ export function crearConexionComercial({origen,apiBase=origen+'/api',transportar
   async function pedir({ruta,metodo='GET',body,signal}){
     if(!ruta.startsWith('/api/cuentas-comerciales/')||!['GET','POST'].includes(metodo))throw Error('Ruta no admitida.');
     const destino=new URL(ruta,apiOrigen);if(destino.origin!==apiOrigen||!destino.pathname.startsWith('/api/cuentas-comerciales/')||destino.hash||destino.searchParams.has('token'))throw Error('Destino no admitido.');
-    const admin=/^\/api\/cuentas-comerciales\/invitaciones(?:\?|$|\/[a-f0-9-]+\/revocar$)/.test(ruta);
+    const admin=/^\/api\/cuentas-comerciales\/(?:equipo\/)?invitaciones(?:\?pagina=\d+|\/[a-f0-9-]+\/(?:revocar|reenviar))?$/.test(ruta);
     const contacto=/^\/api\/cuentas-comerciales\/contacto\/(solicitar|validar|confirmar)$/.test(ruta);
     const token=admin||contacto?obtenerToken():null;
     if(token&&(typeof token!=='string'||/[\r\n\s]/.test(token)))throw Error('Sesión no acreditada.');
@@ -35,10 +35,10 @@ export function crearConexionComercial({origen,apiBase=origen+'/api',transportar
       return {status:r.status,data:r.status===204?undefined:await r.json()};
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancelar);}
   }
-  return Object.freeze({cliente:crearClienteComercial(pedir),async capacidades(signal){
+  return Object.freeze({cliente:crearClienteComercial(pedir),clienteEquipo:crearClienteComercial(pedir,{equipo:true}),async capacidades(signal){
     const r=await pedir({ruta:'/api/cuentas-comerciales/capacidades',signal});
     if(r.status!==200||r.data?.version!==1||typeof r.data.recuperacion!=='boolean'||typeof r.data.invitaciones!=='boolean')throw Error('Capacidades no acreditadas.');
     if(r.data.contactos!==undefined&&typeof r.data.contactos!=='boolean')throw Error('Capacidad de contacto no acreditada.');
-    return Object.freeze({recuperacion:r.data.recuperacion,invitaciones:r.data.invitaciones,...(r.data.contactos!==undefined?{contactos:r.data.contactos}:{})});
+    return Object.freeze({recuperacion:r.data.recuperacion,invitaciones:r.data.invitaciones,...(r.data.contactos!==undefined?{contactos:r.data.contactos}:{}),...(typeof r.data.invitacionesEquipo==='boolean'?{invitacionesEquipo:r.data.invitacionesEquipo}:{})});
   }});
 }

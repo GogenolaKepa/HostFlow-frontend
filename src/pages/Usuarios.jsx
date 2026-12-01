@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import { usePermisos } from "../context/PermisosContext";
+import { useComercial } from "../context/ComercialContext";
 import { limpiarSesion } from "../services/session";
 import { mensajeCuenta, validarPasswordNueva } from "../services/cuentas";
 import { AccountAvatar, PasswordField, PasswordRules, RoleBadge, SecurityDialog, SecurityFeedback, SecurityIcon } from "../components/security/SecurityUI";
@@ -8,6 +9,7 @@ import {InvitacionesDelProducto} from '../components/autenticacion/ProductoComer
 
 function Usuarios({ usuarioActual, onSesionActualizada }) {
   const permite = usePermisos();
+  const invitacionesEquipo = useComercial()?.capacidades?.invitacionesEquipo === true;
   const [datos, setDatos] = useState({ usuarios: [], total: 0 });
   const [roles, setRoles] = useState([]);
   const [filtros, setFiltros] = useState({ busqueda: "", estado: "", pagina: 1 });
@@ -47,6 +49,7 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
   async function guardar(event, confirmado = false) {
     event?.preventDefault();
     const creando = !formulario.idUsuario;
+    if (creando && invitacionesEquipo) { cerrarFormulario(); return; }
     const validacion = creando ? validarPasswordNueva(passwordTemporal, confirmacion) : "";
     if (validacion) { setError(validacion); return; }
     if (!confirmado && formulario.idUsuario === usuarioActual.idUsuario &&
@@ -109,9 +112,9 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
     <section className="security-page security-users">
       <header className="section-header security-heading">
         <div><span className="security-eyebrow"><SecurityIcon name="shield" />Equipo y acceso</span><h1>Usuarios</h1><p>Organizá tu equipo y gestioná quién puede acceder a HostFlow.</p></div>
-        {permite("usuarios.crear") && <button type="button" className="primary-button" disabled={ocupado || cargando} onClick={() => abrirFormulario(null)}><SecurityIcon name="plus" />Nuevo usuario</button>}
+        {permite("usuarios.crear") && !invitacionesEquipo && <button type="button" className="primary-button" disabled={ocupado || cargando} onClick={() => abrirFormulario(null)}><SecurityIcon name="plus" />Nuevo usuario</button>}
       </header>
-      <InvitacionesDelProducto usuario={usuarioActual}/>
+      <InvitacionesDelProducto usuario={usuarioActual} revisionUsuarios={recarga} recargarUsuarios={() => setRecarga(n => n + 1)} />
       {error && !formulario && !reset && <SecurityFeedback error>{error}<button type="button" disabled={ocupado} onClick={() => setRecarga(n => n + 1)}>Recargar datos</button></SecurityFeedback>}
       {mensaje && <SecurityFeedback>{mensaje}</SecurityFeedback>}
 
@@ -134,7 +137,7 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
               {permite("usuarios.estado") && <button type="button" className={`security-row-action ${usuario.estado === "Activo" ? "security-row-action--danger" : "security-row-action--positive"}`} disabled={ocupado} onClick={() => { setError(""); setMensaje(""); setAccion({ tipo: "estado", usuario, titulo: `${usuario.estado === "Activo" ? "Desactivar" : "Activar"} usuario`, descripcion: `${usuario.nombre}: ${usuario.estado === "Activo" ? "no podrá iniciar sesión hasta que vuelvas a activar su cuenta" : "volverá a tener acceso con su rol actual"}. Se invalidarán sus sesiones anteriores.`, boton: usuario.estado === "Activo" ? "Desactivar cuenta" : "Activar cuenta", danger: usuario.estado === "Activo" }); }}><SecurityIcon name={usuario.estado === "Activo" ? "off" : "check"} />{usuario.estado === "Activo" ? "Desactivar" : "Activar"}</button>}
               {permite("usuarios.restablecer") && usuario.idUsuario !== usuarioActual.idUsuario && <button type="button" className="security-row-action" disabled={ocupado} onClick={() => { setFormulario(null); setReset(usuario); setPasswordTemporal(""); setConfirmacion(""); setError(""); setMensaje(""); }}><SecurityIcon name="lock" />Restablecer</button>}
             </div></td>
-          </tr>)}{datos.usuarios.length === 0 && <tr className="security-empty-row"><td colSpan={5}><div className="security-empty"><span className="security-empty-icon"><SecurityIcon name={tieneFiltros ? "search" : "users"} /></span><h3>{error ? "No se pudo cargar el equipo" : tieneFiltros ? "No encontramos usuarios" : "Tu equipo empieza acá"}</h3><p>{error ? "Reintentá la consulta con el botón Recargar datos." : tieneFiltros ? "Probá con otro nombre, correo o estado." : "Creá una cuenta para darle acceso a otro integrante."}</p>{tieneFiltros && <button type="button" className="secondary-button" onClick={limpiarFiltros}>Limpiar filtros</button>}</div></td></tr>}</tbody>
+          </tr>)}{datos.usuarios.length === 0 && <tr className="security-empty-row"><td colSpan={5}><div className="security-empty"><span className="security-empty-icon"><SecurityIcon name={tieneFiltros ? "search" : "users"} /></span><h3>{error ? "No se pudo cargar el equipo" : tieneFiltros ? "No encontramos usuarios" : "Tu equipo empieza acá"}</h3><p>{error ? "Reintentá la consulta con el botón Recargar datos." : tieneFiltros ? "Probá con otro nombre, correo o estado." : invitacionesEquipo ? "Invitá por correo a un nuevo integrante." : "Creá una cuenta para darle acceso a otro integrante."}</p>{tieneFiltros && <button type="button" className="secondary-button" onClick={limpiarFiltros}>Limpiar filtros</button>}</div></td></tr>}</tbody>
         </table></div>}
         <footer className="security-pagination"><span>{datos.total ? `${(filtros.pagina - 1) * 25 + 1}–${Math.min(filtros.pagina * 25, datos.total)} de ${datos.total} cuentas` : "0 cuentas"}</span><div><span>Página {filtros.pagina} de {totalPaginas}</span><button type="button" aria-label="Página anterior" disabled={cargando || ocupado || filtros.pagina === 1} onClick={() => setFiltros({ ...filtros, pagina: filtros.pagina - 1 })}><SecurityIcon name="left" />Anterior</button><button type="button" aria-label="Página siguiente" disabled={cargando || ocupado || filtros.pagina * 25 >= datos.total} onClick={() => setFiltros({ ...filtros, pagina: filtros.pagina + 1 })}>Siguiente<SecurityIcon name="right" /></button></div></footer>
       </div>

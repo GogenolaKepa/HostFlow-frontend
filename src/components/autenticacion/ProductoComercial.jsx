@@ -18,8 +18,10 @@ export function ContactoDelProducto({usuario}){
   if(!comercial?.capacidades?.contactos||usuario?.rol!=='Operador'||usuario.debeCambiarPassword)return null;
   return <SolicitarVerificacionContacto cliente={comercial.conexion.cliente}/>;
 }
-export function InvitacionesDelProducto({usuario}){
+export function InvitacionesDelProducto({usuario, revisionUsuarios, recargarUsuarios}){
   const comercial=useComercial();
-  if(!comercial?.capacidades?.invitaciones||usuario?.rol!=='Administrador'||!usuario?.permisos?.includes('usuarios.crear'))return null;
-  return <GestionInvitaciones cliente={comercial.conexion.cliente} usuario={usuario}/>;
+  const equipo = comercial?.capacidades?.invitacionesEquipo === true;
+  if(!(equipo||comercial?.capacidades?.invitaciones)||usuario?.rol!=='Administrador'||!usuario?.permisos?.includes('usuarios.crear'))return null;
+  return <GestionInvitaciones key={String(equipo)} cliente={equipo ? comercial.conexion.clienteEquipo : comercial.conexion.cliente} usuario={usuario}
+    equipo={equipo} revisionUsuarios={revisionUsuarios} recargarUsuarios={recargarUsuarios}/>;
 }

@@ -9,6 +9,7 @@ import { crearClienteRegistro, mensajeErrorRegistro } from '../services/registro
 import { ciclosParaSeleccion, planesParaSeleccion } from '../services/seleccionPlan';
 import { precioPlan } from '../services/catalogoComercial';
 import '../styles/entrada-publica.css';
+import '../styles/alta-publica.css';
 
 function conectarRegistro() {
   try {
@@ -110,7 +111,7 @@ export default function RegistroClientes() {
   const encabezado = estado === 'enviado' ? 'Revisá tu correo' : 'Creá tu cuenta';
 
   return (
-    <ClienteLayout cabecera={<CabeceraPublica pantalla="registro" />} amplio={conSelector} titulo="titulo-registro" ocupado={estado === 'cargando' || enviando}>
+    <ClienteLayout className="hf-alta-publica" cabecera={<CabeceraPublica pantalla="registro" />} amplio={conSelector} titulo="titulo-registro" ocupado={estado === 'cargando' || enviando}>
           <h1 id="titulo-registro" ref={titulo} tabIndex={-1}>{conSelector ? 'Elegí tu plan' : encabezado}</h1>
           {estado === 'cargando' && <EstadoCliente tipo="cargando">Comprobando la disponibilidad del registro…</EstadoCliente>}
           {(estado === 'deshabilitado' || estado === 'no-disponible') && (
@@ -144,33 +145,43 @@ export default function RegistroClientes() {
           )}
           {conFormulario && (
             <div hidden={conSelector}>
-              {autonomo ? <EstadoCliente><strong>Prueba Inicial de 30 días</strong>
-                Hasta 2 propiedades activas y 1 usuario. Sin tarjeta, cargos ni renovación automática.
-              </EstadoCliente> : <div className="registro-plan-elegido">
+              <p className="hf-alta-publica__intro">{autonomo ? 'Te enviaremos un enlace para verificar tu correo y activar tu empresa.' :
+                'Usá la dirección de tu invitación. Te enviaremos un enlace para verificarla.'}</p>
+              {autonomo ? <div className="hf-alta-publica__prueba">
+                <strong>Prueba Inicial de 30 días</strong>
+                <p>Hasta 2 propiedades activas y 1 usuario.</p>
+                <p>Sin tarjeta, cargos ni renovación automática.</p>
+              </div> : <div className="registro-plan-elegido">
                 <p><strong>{planElegido.nombre}</strong><span>{precioPlan(planElegido, seleccion.ciclo)} · {ciclosParaSeleccion[seleccion.ciclo]}</span></p>
                 <button type="button" onClick={cambiarPlan} disabled={enviando || estado === 'bloqueado'}>
                   Cambiar plan y ciclo
                 </button>
               </div>}
-              <p>{autonomo ? 'Te enviaremos un enlace para verificar tu correo y activar tu empresa.' :
-                'Usá la dirección de tu invitación. Te enviaremos un enlace para verificarla.'}</p>
               <form aria-label="Registro por correo" method="post" onSubmit={enviar}>
                 <fieldset disabled={conSelector || enviando || estado === 'bloqueado'}>
-                  <label htmlFor="registro-nombre">Tu nombre</label>
-                  <input id="registro-nombre" name="nombre" autoComplete="name" maxLength={120} required />
-                  {autonomo && <>
-                    <label htmlFor="registro-empresa">Nombre de tu empresa</label>
-                    <input id="registro-empresa" name="empresa" autoComplete="organization" maxLength={120} required />
-                  </>}
-
-                  <label htmlFor="registro-email">Correo electrónico</label>
-                  <input id="registro-email" name="email" type="email" autoComplete="email" maxLength={254}
-                    pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Ingresá un correo con dominio completo." required />
-
-                  <CampoPassword id="registro-password" name={null} label="Contraseña" autoComplete="new-password"
-                    aria-describedby="registro-password-ayuda" icono required />
-                  <CampoPassword id="registro-repetir" name={null} label="Repetí la contraseña" autoComplete="new-password" icono required />
-                  <small id="registro-password-ayuda">Mínimo 12 caracteres, máximo 72 bytes. Usá una contraseña única.</small>
+                  <div className="hf-alta-publica__campos">
+                    <div className={autonomo ? undefined : 'hf-alta-publica__fila'}>
+                      <label htmlFor="registro-nombre">Tu nombre</label>
+                      <input id="registro-nombre" name="nombre" autoComplete="name" maxLength={120} required />
+                    </div>
+                    {autonomo && <div>
+                      <label htmlFor="registro-empresa">Nombre de tu empresa</label>
+                      <input id="registro-empresa" name="empresa" autoComplete="organization" maxLength={120} required />
+                    </div>}
+                    <div className="hf-alta-publica__fila">
+                      <label htmlFor="registro-email">Correo electrónico</label>
+                      <input id="registro-email" name="email" type="email" autoComplete="email" maxLength={254}
+                        pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Ingresá un correo con dominio completo." required />
+                    </div>
+                    <div>
+                      <CampoPassword id="registro-password" name={null} label="Contraseña" autoComplete="new-password"
+                        aria-describedby="registro-password-ayuda" icono required />
+                    </div>
+                    <div>
+                      <CampoPassword id="registro-repetir" name={null} label="Repetí la contraseña" autoComplete="new-password" icono required />
+                    </div>
+                    <small id="registro-password-ayuda" className="hf-alta-publica__fila">Mínimo 12 caracteres, máximo 72 bytes. Usá una contraseña única.</small>
+                  </div>
 
                   <label className="registro-consentimiento">
                     <input type="checkbox" required />

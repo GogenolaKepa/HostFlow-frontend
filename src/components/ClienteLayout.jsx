@@ -1,9 +1,9 @@
 import MarcaHostFlow from './MarcaHostFlow';
 import '../styles/registro-clientes.css';
 
-export default function ClienteLayout({ children, amplio = false, titulo, ocupado = false, cabecera }) {
+export default function ClienteLayout({ children, amplio = false, titulo, ocupado = false, cabecera, className = '' }) {
   return (
-    <div className={cabecera ? "hf-cliente hf-entrada-publica" : "hf-cliente"}>
+    <div className={['hf-cliente', cabecera && 'hf-entrada-publica', className].filter(Boolean).join(' ')}>
       {cabecera ?? <header className="hf-cliente__cabecera">
         <a href="/" aria-label="HostFlow, inicio público"><MarcaHostFlow /></a>
         <nav aria-label="Acceso público">

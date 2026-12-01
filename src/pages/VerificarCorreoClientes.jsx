@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import ClienteLayout, { EstadoCliente } from '../components/ClienteLayout';
+import CabeceraPublica from '../components/CabeceraPublica';
+import '../styles/entrada-publica.css';
+import '../styles/alta-publica.css';
 import CampoPassword from '../components/autenticacion/CampoPassword';
 import { validarPasswordNueva } from '../services/cuentas';
 import { resolverBaseApi } from '../services/configuracionApiPublica';
@@ -87,16 +90,22 @@ export default function VerificarCorreoClientes({ token }) {
   }
 
   return (
-    <ClienteLayout titulo="titulo-verificacion" ocupado={estado === 'cargando' || enviando}>
+    <ClienteLayout className="hf-alta-publica hf-alta-publica--verificacion" cabecera={<CabeceraPublica pantalla="registro" />} titulo="titulo-verificacion" ocupado={estado === 'cargando' || enviando}>
+          {estado === 'verificado' && <span className="hf-alta-publica__confirmado" aria-hidden="true">✓</span>}
           <h1 id="titulo-verificacion">{estado === 'verificado' ? 'Correo verificado' : 'Verificá tu correo'}</h1>
           {estado === 'cargando' && <EstadoCliente tipo="cargando">Comprobando tu enlace…</EstadoCliente>}
           {MENSAJES[estado] && <EstadoCliente tipo="error">{MENSAJES[estado]}</EstadoCliente>}
           {estado === 'verificado' && (prueba ? <>
-            <EstadoCliente tipo="exito"><strong>Tu empresa está activa</strong>
-              La prueba Inicial vence el {new Intl.DateTimeFormat('es-AR', {
-                dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires',
-              }).format(new Date(prueba.venceEn))}, hora argentina. Tu acceso operativo vence en esa fecha. La prueba no genera cargos.
-            </EstadoCliente>
+            <div role="status">
+              <p className="hf-alta-publica__intro"><strong>Tu empresa está activa.</strong> Ya podés empezar a usar HostFlow con la prueba Inicial.</p>
+              <div className="hf-alta-publica__prueba">
+                <strong>Tu acceso operativo vence el</strong>
+                <time dateTime={prueba.venceEn}>{new Intl.DateTimeFormat('es-AR', {
+                  dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires',
+                }).format(new Date(prueba.venceEn))}</time>
+                <p>Hora argentina. Sin cargos automáticos.</p>
+              </div>
+            </div>
             <a className="hf-cliente__boton" href="/login">Ingresá a tu empresa</a>
           </> : <>
             <EstadoCliente tipo="exito">Tu cuenta fue creada. Ya podés iniciar sesión para consultar el estado de tu espacio.</EstadoCliente>

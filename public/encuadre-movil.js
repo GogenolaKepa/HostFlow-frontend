@@ -12,7 +12,7 @@
 
   function modoInicial() {
     const ruta = location.pathname.replace(/\/+$/, '');
-    if (['/clientes/login', '/clientes/verificar'].includes(ruta)) return 'clientes';
+    if (ruta === '/clientes/login') return 'clientes';
     if (!ruta || /^\/(?:login|acceso|demo|clientes|cuenta)(?:\/|$)/.test(ruta)) return 'publico';
     return 'espacio';
   }

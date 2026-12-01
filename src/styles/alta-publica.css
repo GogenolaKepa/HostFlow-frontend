@@ -1,0 +1,117 @@
+.hf-alta-publica .hf-cliente__layout {
+  --ancho-tarjeta: 640px;
+  justify-content: center;
+  padding-block: clamp(24px, 5vh, 58px);
+}
+
+.hf-alta-publica .hf-cliente__layout--amplio { --ancho-tarjeta: 1040px; }
+.hf-alta-publica--verificacion .hf-cliente__layout { --ancho-tarjeta: 560px; }
+
+.hf-alta-publica .hf-entrada-publica__fondo {
+  background:
+    linear-gradient(180deg, #0b172840, #0b1728 97%),
+    linear-gradient(90deg, #0b172897, #0b17282e 50%, #0b172890),
+    url("../assets/publico/recepcion.webp") center 47% / cover no-repeat;
+}
+
+.hf-alta-publica .registro-card {
+  padding: clamp(25px, 4vw, 47px);
+  background: linear-gradient(152deg, #192e49, #0e1d31 76%);
+  border-color: #7092ba80;
+  box-shadow: 0 24px 72px #030b17a6, inset 0 1px #dceaff14;
+}
+
+.hf-alta-publica .registro-card h1 { font-size: clamp(2rem, 4vw, 2.85rem); }
+.hf-alta-publica .registro-card .hf-alta-publica__intro {
+  max-width: 46ch;
+  margin-bottom: 20px;
+  line-height: 1.55;
+}
+
+.hf-alta-publica__prueba {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  margin: 20px 0 24px;
+  border: 1px solid #557ba1;
+  border-radius: 12px;
+  background: #1c3551;
+  box-shadow: inset 3px 0 #90b7f7;
+}
+
+.hf-alta-publica .registro-card .hf-alta-publica__prueba p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.hf-alta-publica__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  margin-bottom: 22px;
+}
+
+.hf-alta-publica__campos label { display: block; }
+.hf-alta-publica__fila { grid-column: 1 / -1; }
+.hf-alta-publica .registro-card .hf-alta-publica__campos small { margin: -4px 0 0; }
+
+.hf-alta-publica input:not([type=radio]):not([type=checkbox]) {
+  color-scheme: dark;
+  color: var(--ink);
+  background: #0d1c30;
+  border-color: #6d88aa;
+  border-radius: 11px;
+}
+
+.hf-alta-publica__campos input:not([type=radio]):not([type=checkbox]) { margin-bottom: 0; }
+.hf-alta-publica input:not([type=radio]):not([type=checkbox]):focus { border-color: #c2d8ff; }
+
+.hf-alta-publica input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  box-shadow: inset 0 0 0 100px #172e48;
+}
+
+.hf-alta-publica .ac-password-visibilidad { color: #bdd5ff; }
+.hf-alta-publica .ac-password-visibilidad:hover:not(:disabled) { background: #243c59; }
+
+.hf-alta-publica form:not(.hf-selector-planes) .registro-consentimiento {
+  padding-top: 17px;
+  border-top: 1px solid #496483;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.hf-alta-publica .registro-card button[type=submit],
+.hf-alta-publica .registro-card .hf-cliente__boton:not(.hf-entrada-publica__secundaria) {
+  min-height: 50px;
+  border-radius: 11px;
+}
+
+.hf-alta-publica__confirmado {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 23px;
+  border: 1px solid #739cd0;
+  border-radius: 17px;
+  background: #203d62;
+  color: #e0eeff;
+  font-size: 27px;
+}
+
+.hf-alta-publica--verificacion .hf-alta-publica__prueba time {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+@media (max-width: 560px) {
+  .hf-alta-publica .hf-cliente__layout { padding-inline: 16px; }
+  .hf-alta-publica .registro-card { padding: 24px clamp(18px, 5vw, 25px); }
+  .hf-alta-publica__campos { grid-template-columns: minmax(0, 1fr); }
+  .hf-alta-publica .registro-card button[type=submit],
+  .hf-alta-publica .registro-card .hf-cliente__boton { width: 100%; }
+}

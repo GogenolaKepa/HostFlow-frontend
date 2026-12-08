@@ -1,0 +1,15 @@
+/* El control ocupa la celda fija. Solo la superficie interior cambia de escala. */
+.tarjetas-plan > .tarjeta-plan-area { position: relative; isolation: isolate; }
+.tarjeta-plan-area > .tarjeta-plan-enlace { position: absolute; inset: 0; z-index: 1; cursor: pointer; }
+.tarjetas-plan > .tarjeta-plan-area > .tarjeta-plan { pointer-events: none; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"]) .tarjetas-plan > .tarjeta-plan-area > .tarjeta-plan {
+    scale: 1;
+    transition: scale 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+  }
+  :root:not([data-reduce-motion="true"]) .tarjetas-plan:has(> .tarjeta-plan-area:hover) > .tarjeta-plan-area:not(:hover) > .tarjeta-plan {
+    scale: var(--escala-plan-vecino, 1);
+  }
+  :root:not([data-reduce-motion="true"]) .tarjetas-plan > .tarjeta-plan-area:hover > .tarjeta-plan { scale: 1.02; }
+}

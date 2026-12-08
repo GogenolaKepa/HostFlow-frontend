@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import { consultarSuscripcionEmpresa, listarEmpresasSuscripcion } from '../../services/consultaSuscripcion.js';
-import { planes, precioPlan } from '../../services/catalogoComercial.js';
 import { Trazo } from '../CargaPagina';
 import { SecurityIcon } from '../security/SecurityUI';
+import ContratacionPlan, { Comparativa, fechaSuscripcion } from './ContratacionPlan';
 import './consulta-suscripcion.css';
 
 const mensajeError = error => {
@@ -43,34 +43,7 @@ function BarraConsumo({ titulo, usados, limite }) {
     data-exceso={usados > limite || undefined} aria-label={titulo} aria-valuetext={`${usados} de ${limite}`} />;
 }
 
-function Comparativa({ codigoActual, cicloActual }) {
-  const [ciclo, setCiclo] = useState(cicloActual);
-  const grupo = useId();
-  return <section className="hf-suscripcion__comparativa" aria-labelledby={`${grupo}-comparativa`}>
-    <div className="hf-suscripcion__comparativa-cabecera">
-      <h3 id={`${grupo}-comparativa`}>Compará los planes</h3>
-      <fieldset className="hf-suscripcion__ciclos">
-        <legend className="hf-skeleton-etiqueta">Ciclo de la comparativa</legend>
-        {['mensual', 'anual'].map(item => <label key={item}>
-          <input type="radio" name={grupo} value={item} checked={item === ciclo} onChange={() => setCiclo(item)} />
-          <span>{item === 'mensual' ? 'Mensual' : 'Anual'}</span>
-        </label>)}
-      </fieldset>
-    </div>
-    <div className="hf-suscripcion__grilla">
-      {planes.map(plan => <div className="hf-suscripcion__tarjeta hf-suscripcion__plan" data-plan={plan.id}
-        data-actual={plan.id === codigoActual || undefined} key={plan.id}>
-        <h4>{plan.nombre}</h4>
-        {plan.id === codigoActual && <span className="hf-suscripcion__badge">Tu plan actual</span>}
-        <p className="hf-suscripcion__precio">{precioPlan(plan, ciclo)} <small>/ {ciclo === 'anual' ? 'año' : 'mes'}</small></p>
-        <ul><li>{plan.propiedades} propiedades</li><li>{plan.usuarios} {plan.usuarios === 1 ? 'usuario' : 'usuarios'}</li></ul>
-      </div>)}
-    </div>
-    <p className="hf-suscripcion__nota">Comparación informativa. Los cambios de suscripción requieren gestión administrativa.</p>
-  </section>;
-}
-
-function ConsumoEmpresa({ api, empresa, detalle }) {
+function ConsumoEmpresa({ api, empresa, detalle, vigenteComercial, renderPlanes, revisionPagos }) {
   const [resultado, setResultado] = useState(null);
 
   useEffect(() => {
@@ -85,55 +58,81 @@ function ConsumoEmpresa({ api, empresa, detalle }) {
       },
     );
     return () => solicitud.abort();
-  }, [api, empresa.idEmpresa]);
+  }, [api, empresa.idEmpresa, revisionPagos]);
 
   if (resultado?.api !== api) return <CargaConsumo detalle={detalle} />;
-  if (resultado.error) return <p className="hf-suscripcion__mensaje" role="alert">{resultado.error}</p>;
-  if (resultado.sinSuscripcion) return <>
-    <p className="hf-suscripcion__mensaje" role="status">{empresa.nombre} no tiene una suscripción vigente.</p>
-    {detalle && <Comparativa cicloActual="mensual" />}
+  if (resultado.error || resultado.sinSuscripcion) return <>
+    <p className="hf-suscripcion__mensaje" role={resultado.error ? 'alert' : 'status'}>
+      {resultado.error || `${empresa.nombre} no tiene una suscripción vigente.`}
+    </p>
+    {detalle && (renderPlanes ? renderPlanes(undefined, 'mensual') : !resultado.error && <Comparativa />)}
   </>;
 
   const datos = resultado.datos;
+  const vigenteCoincide = vigenteComercial?.plan === datos.codigoPlan && vigenteComercial.ciclo === datos.ciclo.toLowerCase();
+  if (vigenteComercial?.estado === 'activa' && !vigenteCoincide) return <>
+    <p className="hf-suscripcion__mensaje" role="status">El plan y los cupos se están actualizando. Volvé a consultar el estado.</p>
+    {renderPlanes(undefined, 'mensual')}
+  </>;
+  const vencePrueba = vigenteCoincide
+    ? vigenteComercial.pruebaInicial && fechaSuscripcion(vigenteComercial.venceEn)
+    : fechaSuscripcion(datos.vencePrueba);
+  const fechaVigencia = vigenteCoincide && fechaSuscripcion(vigenteComercial.venceEn);
+  const inicioVigencia = vigenteCoincide && vigenteComercial.estado === 'activa' && fechaSuscripcion(vigenteComercial.iniciaEn);
+  const etiquetaVigencia = vigenteCoincide && vigenteComercial.estado !== 'activa'
+    ? { vencida: 'Plan vencido', bloqueada: 'Plan bloqueado' }[vigenteComercial.estado]
+    : vencePrueba ? 'Prueba Inicial activa' : renderPlanes ? 'Plan activo' : 'Activa';
   return (
     <><div className="hf-suscripcion__consumo">
       <p className="hf-suscripcion__empresa">{empresa.nombre}</p>
       <dl className="hf-suscripcion__grilla">
-        <div className="hf-suscripcion__tarjeta">
+        <div className="hf-suscripcion__tarjeta hf-plan-vigente">
           <dt>Plan actual</dt>
-          <dd>{datos.vencePrueba ? `Prueba ${datos.nombrePlan}` : datos.nombrePlan}</dd>
+          <dd>{vencePrueba ? `Prueba ${datos.nombrePlan}` : datos.nombrePlan}</dd>
           <dd className="hf-suscripcion__detalle">
             Ciclo {datos.ciclo.toLowerCase()}
-            {detalle && <span className="hf-suscripcion__badge hf-suscripcion__badge--activa">Activa</span>}
+            {detalle && etiquetaVigencia && <span className="hf-plan-chip"
+              data-tono={etiquetaVigencia === 'Plan bloqueado' || etiquetaVigencia === 'Plan vencido' ? 'aviso' : 'bien'}>{etiquetaVigencia}</span>}
           </dd>
-          {datos.vencePrueba && <dd className="hf-suscripcion__detalle">
-            Hasta el {new Intl.DateTimeFormat('es-AR', {
-              dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires',
-            }).format(new Date(datos.vencePrueba))}, hora argentina. Sin cargo automático.
+          {vencePrueba && <dd className="hf-suscripcion__detalle">
+            Hasta el {vencePrueba}, hora argentina. Sin cargo automático por la prueba.
           </dd>}
+          {!vencePrueba && inicioVigencia && <dd className="hf-suscripcion__detalle">Inicio · {inicioVigencia}</dd>}
+          {!vencePrueba && fechaVigencia && <dd className="hf-suscripcion__detalle">Vencimiento · {fechaVigencia}</dd>}
         </div>
         <div className="hf-suscripcion__tarjeta">
-          <dt>Propiedades activas</dt>
+          <dt><SecurityIcon name="building" /> Propiedades activas</dt>
           <dd>{datos.propiedadesActivas} de {datos.limitePropiedades}</dd>
           <dd><BarraConsumo titulo="Propiedades activas" usados={datos.propiedadesActivas} limite={datos.limitePropiedades} /></dd>
+          <dd className="hf-suscripcion__detalle">{detalleCupo(datos.propiedadesActivas, datos.limitePropiedades)}</dd>
         </div>
         <div className="hf-suscripcion__tarjeta">
-          <dt>Cupos de usuarios ocupados</dt>
+          <dt><SecurityIcon name="users" /> Cupos de usuarios ocupados</dt>
           <dd>{datos.cuposUsuariosOcupados} de {datos.limiteUsuarios}</dd>
           <dd><BarraConsumo titulo="Cupos de usuarios ocupados" usados={datos.cuposUsuariosOcupados} limite={datos.limiteUsuarios} /></dd>
           <dd className="hf-suscripcion__detalle">
             {datos.usuariosActivos} {datos.usuariosActivos === 1 ? 'usuario activo' : 'usuarios activos'} ·{' '}
             {datos.invitacionesPendientes} {datos.invitacionesPendientes === 1 ? 'invitación pendiente' : 'invitaciones pendientes'}
           </dd>
+          <dd className="hf-suscripcion__detalle">{detalleCupo(datos.cuposUsuariosOcupados, datos.limiteUsuarios)}</dd>
         </div>
       </dl>
     </div>
-    {detalle && <Comparativa codigoActual={datos.codigoPlan} cicloActual={datos.ciclo.toLowerCase()} />}
+    {detalle && (renderPlanes
+      ? renderPlanes(datos.codigoPlan, datos.ciclo.toLowerCase(), datos)
+      : <Comparativa codigoActual={datos.codigoPlan} cicloActual={datos.ciclo.toLowerCase()} />)}
     </>
   );
 }
 
-function ConsultaSuscripcion({ api, detalle, onVerPlan }) {
+function detalleCupo(usados, limite) {
+  if (usados === limite) return 'Cupo completo';
+  if (usados > limite) return `${usados - limite} por encima del cupo`;
+  const libres = limite - usados;
+  return libres === 1 ? '1 cupo disponible' : `${libres} cupos disponibles`;
+}
+
+function ConsultaSuscripcion({ api, detalle, onVerPlan, administrador }) {
   const titulo = useId();
   const [listado, setListado] = useState(null);
   const [seleccion, setSeleccion] = useState('');
@@ -154,12 +153,17 @@ function ConsultaSuscripcion({ api, detalle, onVerPlan }) {
   const vigente = listado?.api === api ? listado : null;
   const empresas = vigente?.empresas ?? [];
   const empresa = empresas.find(item => String(item.idEmpresa) === seleccion);
+  const pagosOperativos = import.meta.env.VITE_PLANES_PAGO_OPERATIVOS === '1';
+  const pagosPrueba = !pagosOperativos && import.meta.env.VITE_PLANES_PAGO_PRUEBAS === '1';
+  const contratacionHabilitada = detalle && empresas.length === 1 && (pagosOperativos || pagosPrueba);
 
   return (
-    <section className="hf-suscripcion" aria-labelledby={titulo}>
+    <section className="hf-suscripcion" data-detalle={detalle || undefined} aria-labelledby={titulo}>
       <div className="hf-suscripcion__cabecera">
         <span className="hf-suscripcion__icono"><SecurityIcon name="building" /></span>
-        <h2 id={titulo}>{detalle ? 'Mi plan' : 'Plan y consumo'}</h2>
+        <div><h2 id={titulo}>{detalle ? 'Mi plan' : 'Plan y consumo'}</h2>
+          {detalle && <p className="hf-suscripcion__nota">Administrá tu suscripción y revisá los cupos de tu empresa.</p>}
+        </div>
         {onVerPlan && <a className="hf-suscripcion__enlace" href="/configuracion/mi-plan" onClick={evento => {
           if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
           evento.preventDefault();
@@ -178,7 +182,12 @@ function ConsultaSuscripcion({ api, detalle, onVerPlan }) {
           </select>
         </label>
       )}
-      {empresa && <ConsumoEmpresa key={empresa.idEmpresa} api={api} empresa={empresa} detalle={detalle} />}
+      {empresa && (contratacionHabilitada
+        ? <ContratacionPlan key={empresa.idEmpresa} api={api} administrador={administrador}>
+          {({ vigente, renderPlanes, revision }) => <ConsumoEmpresa api={api} empresa={empresa} detalle={detalle}
+            vigenteComercial={vigente} renderPlanes={renderPlanes} revisionPagos={revision} />}
+        </ContratacionPlan>
+        : <ConsumoEmpresa key={empresa.idEmpresa} api={api} empresa={empresa} detalle={detalle} />)}
     </section>
   );
 }
@@ -194,6 +203,7 @@ export default function ResumenSuscripcion({ usuario, apiAutenticada, detalle = 
       key={JSON.stringify([usuario.idUsuario, usuario.rol, usuario.versionRegistro])}
       api={apiAutenticada}
       detalle={detalle}
+      administrador={usuario.rol === 'Administrador'}
       onVerPlan={onVerPlan}
     />
   );

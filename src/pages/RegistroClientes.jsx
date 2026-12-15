@@ -129,7 +129,7 @@ export default function RegistroClientes() {
               )}
               <div className="hf-entrada-publica__acciones">
                 <a className="hf-cliente__boton" href="/#planes">Conocer los planes</a>
-                <a className="hf-cliente__boton hf-entrada-publica__secundaria" href="/acceso">Iniciar sesión</a>
+                <a className="hf-cliente__boton hf-entrada-publica__secundaria" href="/login">Iniciar sesión</a>
               </div>
             </>
           )}

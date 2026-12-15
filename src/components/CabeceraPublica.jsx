@@ -12,13 +12,13 @@ export default function CabeceraPublica({ pantalla }) {
           {landing ? (
             <>
               <a className="hf-publica-cabecera__producto" href="#funciones">El producto</a>
-              <a href="/acceso">Iniciar sesión</a>
+              <a href="/login">Iniciar sesión</a>
             </>
           ) : (
             <>
               <a href="/#planes">Planes</a>
               {pantalla !== 'registro' && <a className="hf-publica-cabecera__principal" href="/clientes/registro">Registrarse</a>}
-              {pantalla !== 'acceso' && <a className="hf-publica-cabecera__principal" href="/acceso">Iniciar sesión</a>}
+              {pantalla !== 'acceso' && <a className="hf-publica-cabecera__principal" href="/login">Iniciar sesión</a>}
             </>
           )}
         </nav>

@@ -101,7 +101,7 @@ export default function Landing() {
         <Contacto plan={plan} setPlan={setPlan} ciclo={ciclo} setCiclo={setCiclo} />
         <section className="privacidad ancho" id="privacidad"><details><summary>Privacidad de la consulta</summary><p>El mensaje se prepara únicamente en tu navegador. Esta página no registra ni envía la consulta, no crea cuentas y no suscribe a marketing. Si elegís enviarlo, se abrirá tu aplicación de correo. contacto@hostflow.com.ar es el canal comercial; seguridad@hostflow.com.ar se conserva para comunicaciones de seguridad.</p></details></section>
       </main>
-      <footer className="pie ancho"><div><Marca /><p>Una visión más clara de tu operación.</p></div><nav aria-label="Pie de página"><a href="#funciones">Producto</a><a href="#planes">Planes</a><a href="#contacto">Contacto</a><a href="/acceso">Iniciar sesión</a><a href="/clientes/registro">Registro</a></nav><div className="pie-base"><span>HostFlow · Gestión de alojamientos</span><a href="#privacidad">Privacidad de la consulta</a></div></footer>
+      <footer className="pie ancho"><div><Marca /><p>Una visión más clara de tu operación.</p></div><nav aria-label="Pie de página"><a href="#funciones">Producto</a><a href="#planes">Planes</a><a href="#contacto">Contacto</a><a href="/login">Iniciar sesión</a><a href="/clientes/registro">Registro</a></nav><div className="pie-base"><span>HostFlow · Gestión de alojamientos</span><a href="#privacidad">Privacidad de la consulta</a></div></footer>
     </div>
   );
 }

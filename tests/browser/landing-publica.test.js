@@ -113,7 +113,7 @@ test('landing híbrida y login real con API completamente simulada', {skip: !fs.
       assert.equal(await evaluate("getComputedStyle(document.querySelector('.hf-publica-cabecera .hf-marca-nombre')).color"), 'rgb(245, 248, 255)');
       assert.equal(await evaluate("getComputedStyle(document.querySelector('.hf-publica-cabecera .hf-marca-nombre>span')).color"), 'rgb(182, 204, 250)');
       assert.deepEqual(await evaluate("[...document.querySelectorAll('.hf-publica-cabecera nav a')].map(a=>[a.textContent,a.getAttribute('href')])"),
-        [['El producto', '#funciones'], ['Iniciar sesión', '/acceso']]);
+        [['El producto', '#funciones'], ['Iniciar sesión', '/login']]);
       assert.ok(await evaluate("[...document.querySelectorAll('.hf-publica-cabecera nav a')].every(a=>a.clientHeight>=42)"));
       assert.ok(await evaluate("document.querySelector('.hero').clientWidth===document.querySelector('.hero-foto').clientWidth"));
       await captura('landing-'+width);

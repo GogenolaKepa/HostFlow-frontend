@@ -8,7 +8,7 @@ export default function ClienteLayout({ children, amplio = false, titulo, ocupad
         <a href="/" aria-label="HostFlow, inicio público"><MarcaHostFlow /></a>
         <nav aria-label="Acceso público">
           <a href="/#planes">Planes</a>
-          <a href="/acceso">Iniciar sesión</a>
+          <a href="/login">Iniciar sesión</a>
         </nav>
       </header>}
       <main className={`hf-cliente__layout${amplio ? ' hf-cliente__layout--amplio' : ''}`}>

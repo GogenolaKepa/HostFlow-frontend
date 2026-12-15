@@ -224,9 +224,12 @@ function Propiedades({onVerMonedas}={}) {
   // OBTENER PROPIEDADES
   // =========================================================
 
+  const [consultaListado, setConsultaListado] = useState({ cargando: true });
+
   const obtenerPropiedades =
     async () => {
       consultaPropiedades.current?.abort();const control=new AbortController();consultaPropiedades.current=control;
+      setConsultaListado({ cargando: true });
       try {
         setError("");
 
@@ -238,14 +241,13 @@ function Propiedades({onVerMonedas}={}) {
         const lista=response.data?.propiedades;
         if(!Array.isArray(lista)||lista.some(p=>!p||!Number.isInteger(p.idPropiedad)||p.idPropiedad<=0||typeof p.nombre!=='string')||new Set(lista.map(p=>p.idPropiedad)).size!==lista.length)throw Error('Listado incompleto.');
 
+        setConsultaListado({ cargando: false });
         setPropiedades(
           response.data.propiedades
         );
       } catch {
         if(control.signal.aborted||consultaPropiedades.current!==control)return;
-        setError(
-          "No se pudieron obtener las propiedades."
-        );
+        setConsultaListado({ cargando: false, error: true });
       } finally {
         if(!control.signal.aborted&&consultaPropiedades.current===control)setCargando(false);
       }
@@ -1302,91 +1304,22 @@ function Propiedades({onVerMonedas}={}) {
   // IMAGEN PRINCIPAL
   // =========================================================
 
-  const renderizarImagenPropiedad =
-    (
-      propiedad,
-      detalle = false
-    ) => {
-      if (
-        !propiedad
-          .imagenPrincipal
-      ) {
-        return (
-          <span
-            aria-label="Propiedad sin imagen"
-            role="img"
-          >
-            🏠
-          </span>
-        );
-      }
+  const renderizarImagenPropiedad = (propiedad, detalle = false) => {
+    const portada = propiedad.imagenPrincipal;
+    const reemplazo = <span style={{ fontSize: "0.875rem", textAlign: "center" }}>
+      <span aria-hidden="true">🏠</span> {portada ? "Portada no disponible" : "Sin portada"}
+    </span>;
+    if (!portada) return reemplazo;
 
-      return (
-        <>
-          <ImagenPropiedadSegura
-            src={resolverUrlImagen(
-              propiedad
-                .imagenPrincipal
-            )}
-            alt={
-              propiedad
-                .descripcionImagenPrincipal ||
-              `Foto de ${propiedad.nombre}`
-            }
-            loading={
-              detalle
-                ? "eager"
-                : "lazy"
-            }
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit:
-                "cover",
-              display:
-                "block",
-            }}
-            onError={(
-              event
-            ) => {
-              event.currentTarget
-                .style.display =
-                "none";
-
-              const fallback =
-                event.currentTarget
-                  .nextElementSibling;
-
-              if (
-                fallback
-              ) {
-                fallback.style.display =
-                  "flex";
-              }
-            }}
-          />
-
-          <span
-            aria-label="Imagen no disponible"
-            role="img"
-            style={{
-              display:
-                "none",
-              width:
-                "100%",
-              height:
-                "100%",
-              alignItems:
-                "center",
-              justifyContent:
-                "center",
-            }}
-          >
-            🏠
-          </span>
-        </>
-      );
-    };
+    return <ImagenPropiedadSegura
+      key={portada}
+      src={resolverUrlImagen(portada)}
+      alt={propiedad.descripcionImagenPrincipal || `Foto de ${propiedad.nombre}`}
+      loading={detalle ? "eager" : "lazy"}
+      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+      reemplazo={reemplazo}
+    />;
+  };
 
   // =========================================================
   // ESTADO OPERATIVO
@@ -2021,7 +1954,7 @@ function Propiedades({onVerMonedas}={}) {
                 >
                   <div className="form-grid">
                     <div>
-                      <label>
+                      <label htmlFor="property-image-upload">
                         Seleccionar imágenes
                       </label>
 
@@ -2075,14 +2008,14 @@ function Propiedades({onVerMonedas}={}) {
                     </div>
 
                     <div>
-                      <label>
+                      <label htmlFor="propiedad-imagen-campo-1">
                         Descripción
                         opcional
                       </label>
 
                       <input
                         type="text"
-                        name="descripcion"
+                        id="propiedad-imagen-campo-1" name="descripcion"
                         value={
                           formularioImagen
                             .descripcion
@@ -2181,13 +2114,13 @@ function Propiedades({onVerMonedas}={}) {
                 >
                   <div className="form-grid">
                     <div>
-                      <label>
+                      <label htmlFor="propiedad-imagen-campo-2">
                         URL de la imagen
                       </label>
 
                       <input
                         type="url"
-                        name="urlImagen"
+                        id="propiedad-imagen-campo-2" name="urlImagen"
                         value={
                           formularioImagen
                             .urlImagen
@@ -2205,13 +2138,13 @@ function Propiedades({onVerMonedas}={}) {
                     </div>
 
                     <div>
-                      <label>
+                      <label htmlFor="propiedad-imagen-campo-3">
                         Descripción
                       </label>
 
                       <input
                         type="text"
-                        name="descripcion"
+                        id="propiedad-imagen-campo-3" name="descripcion"
                         value={
                           formularioImagen
                             .descripcion
@@ -3177,7 +3110,9 @@ function Propiedades({onVerMonedas}={}) {
         </div>
 
         <div className="page-actions">
-        <button type="button" className="secondary-button" disabled={guardandoPropiedad} onClick={obtenerPropiedades}>Recargar propiedades</button>
+        <button type="button" className="secondary-button" disabled={guardandoPropiedad || consultaListado.cargando} onClick={obtenerPropiedades}>
+          {consultaListado.cargando ? "Consultando propiedades…" : consultaListado.error ? "Reintentar carga" : "Recargar propiedades"}
+        </button>
         {!propiedadSeleccionada && tienePermiso("propiedades.gestionar") && (
           <button
             className="primary-button"
@@ -3197,6 +3132,7 @@ function Propiedades({onVerMonedas}={}) {
         </p>
       )}
 
+      {consultaListado.error && <p className="error" role="alert">No se pudieron cargar las propiedades. Podés reintentar la consulta.</p>}
       {error && (
         <p className="error">
           {error}
@@ -3233,13 +3169,13 @@ function Propiedades({onVerMonedas}={}) {
 
                 <div className="form-grid">
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-nombre">
                       Nombre
                     </label>
 
                     <input
                       type="text"
-                      name="nombre"
+                      id="propiedad-nombre" name="nombre"
                       value={
                         formulario.nombre
                       }
@@ -3252,12 +3188,12 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-tipo">
                       Tipo
                     </label>
 
                     <select
-                      name="tipo"
+                      id="propiedad-tipo" name="tipo"
                       value={
                         formulario.tipo
                       }
@@ -3284,13 +3220,13 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-direccion">
                       Dirección
                     </label>
 
                     <input
                       type="text"
-                      name="direccion"
+                      id="propiedad-direccion" name="direccion"
                       value={
                         formulario.direccion
                       }
@@ -3303,13 +3239,13 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-ciudad">
                       Ciudad
                     </label>
 
                     <input
                       type="text"
-                      name="ciudad"
+                      id="propiedad-ciudad" name="ciudad"
                       value={
                         formulario.ciudad
                       }
@@ -3322,13 +3258,13 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-provincia">
                       Provincia
                     </label>
 
                     <input
                       type="text"
-                      name="provincia"
+                      id="propiedad-provincia" name="provincia"
                       value={
                         formulario.provincia
                       }
@@ -3341,13 +3277,13 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-capacidadMaxima">
                       Capacidad máxima
                     </label>
 
                     <input
                       type="number"
-                      name="capacidadMaxima"
+                      id="propiedad-capacidadMaxima" name="capacidadMaxima"
                       value={
                         formulario
                           .capacidadMaxima
@@ -3362,13 +3298,13 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-precioBase">
                       Precio por noche {monedaNueva||'— moneda no declarada'}
                     </label>
 
                     <input
                       type="number"
-                      name="precioBase"
+                      id="propiedad-precioBase" name="precioBase"
                       disabled={Boolean(idPropiedadEditando)||guardandoPropiedad||recargaNecesaria}
                       value={
                         formulario
@@ -3401,12 +3337,12 @@ function Propiedades({onVerMonedas}={}) {
                   </div>
 
                   <div>
-                    <label>
+                    <label htmlFor="propiedad-estado">
                       Estado
                     </label>
 
                     <select
-                      name="estado"
+                      id="propiedad-estado" name="estado"
                       value={
                         formulario.estado
                       }
@@ -3453,6 +3389,8 @@ function Propiedades({onVerMonedas}={}) {
               </form>
             )}
 
+            {!consultaListado.cargando && !consultaListado.error && propiedades.length === 0 &&
+              <p className="form-card" role="status">Todavía no hay propiedades registradas.</p>}
             <div className="properties-grid">
               {propiedades.map(
                 (

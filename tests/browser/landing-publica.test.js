@@ -251,6 +251,13 @@ test('landing híbrida y login real con API completamente simulada', {skip: !fs.
       }
       await captura('login-'+width);
     });
+    await t.test('el enlace del login respeta el registro comercial cerrado', async () => {
+      await navegar('/login');
+      await esperar("document.querySelector('.login-contacto span')?.textContent === '¿Todavía no tenés una cuenta?'");
+      assert.equal(await evaluate("document.querySelector('.login-contacto a').textContent.trim()"), 'Registrate gratis →');
+      await evaluate("document.querySelector('.login-contacto a').click()");
+      await esperar("location.pathname === '/clientes/registro' && document.body.innerText.includes('está en preparación')");
+    });
     await t.test('imagen lenta no bloquea ni desplaza el formulario y conserva fallback', async () => {
       foto = 'lenta';
       await navegar('/login'); await esperar("!!document.getElementById('login-email')");

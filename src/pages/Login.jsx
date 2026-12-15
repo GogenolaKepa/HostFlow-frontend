@@ -49,7 +49,7 @@ function Login({ onLogin, aviso }) {
           {error&&<p className="error" role="alert">{error}</p>}
           <button type="submit" disabled={ocupado}>{ocupado?'Ingresando…':'Ingresar'}<span aria-hidden="true">→</span></button>
           <div className="login-ayuda"><a className="ac-volver" href="/cuenta/solicitar">¿Olvidaste tu contraseña?</a></div>
-          <div className="login-contacto"><span>¿Todavía no tenés acceso?</span><a href="/#contacto">Solicitar información →</a></div>
+          <div className="login-contacto"><span>¿Todavía no tenés una cuenta?</span><a href="/clientes/registro">Registrate gratis →</a></div>
         </form>
       </div>
     </main>

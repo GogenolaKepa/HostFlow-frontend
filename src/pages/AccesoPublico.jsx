@@ -17,8 +17,8 @@ export default function AccesoPublico() {
           <span className="hf-entrada-publica__flecha" aria-hidden="true">→</span>
         </a>
         <a href="/clientes/login">
-          <strong>Consultar una cuenta pendiente</strong>
-          <span>Si te registraste por invitación, consultá el estado de activación de tu espacio.</span>
+          <strong>Consultar una activación pendiente.</strong>
+          <span>Si ya verificaste tu correo y tu empresa todavía no está activa, consultá el estado de activación de tu espacio.</span>
           <span className="hf-entrada-publica__flecha" aria-hidden="true">→</span>
         </a>
       </div>

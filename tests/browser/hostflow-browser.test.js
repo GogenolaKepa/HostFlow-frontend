@@ -702,6 +702,41 @@ test("navegador real: sesiones, cuentas, perfil, movil y regresion con API aisla
       });
       return;
     }
+    if (process.env.HOSTFLOW_TEST_RECORRIDO_TFI === '1') {
+      await t.test('Recorrido de la defensa en escritorio, tablet y celular', async () => {
+        datosVisuales = true;
+        await login();
+        await esperar(inicioVisible);
+        const navegar = async (nombre, ancho) => {
+          const movil = ancho === 320;
+          if (movil) {
+            await click('.mobile-menu-toggle');
+            await esperar("!!document.querySelector('.mobile-nav-drawer')");
+          }
+          const selector = movil ? '.mobile-nav-item' : '.sidebar-nav button';
+          await evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>e.textContent.trim()===${JSON.stringify(nombre)}).click()`);
+        };
+        const paginas = [
+          ['Propiedades', '.properties-grid'], ['Reservas', '.reservas-page'],
+          ['Calendario', '.calendar-page'], ['Reportes', '.reportes-header'],
+        ];
+        for (const ancho of [1440, 820, 320]) {
+          await send('Emulation.setDeviceMetricsOverride', {width: ancho, height: 900, deviceScaleFactor: 1, mobile: ancho === 320});
+          for (const [nombre, selector] of paginas) {
+            fase = `recorrido ${nombre} ${ancho}`;
+            await navegar(nombre, ancho);
+            await esperar(`Boolean(document.querySelector(${JSON.stringify(selector)})) && !document.querySelector('.main .hf-skeleton')`);
+            assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'));
+            if (ancho === 820) await capturar('recorrido-' + nombre.toLowerCase());
+          }
+          await navegar('Inicio', ancho);
+          await esperar(inicioVisible);
+        }
+        fase = 'recorrido recarga de Inicio';
+        await recargarInicio();
+      });
+      return;
+    }
     if (soloMiPlan) {
       await t.test('Inicio y Mi plan: datos, comparativa, temas, skeletons y permisos', async () => {
         const panel = 'document.querySelector(".hf-suscripcion")';

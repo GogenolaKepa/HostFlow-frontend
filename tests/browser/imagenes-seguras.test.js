@@ -5,5 +5,6 @@ test('imagen Blob autorizada carga y revoca al cerrar sesión, sin tráfico exte
   b.on('Fetch.requestPaused',async p=>{const local=p.request.url.startsWith('http://127.0.0.1:'+port+'/')||p.request.url.startsWith('blob:');if(!local)externos++;await b.command(local?'Fetch.continueRequest':'Fetch.failRequest',{requestId:p.requestId,...(local?{}:{errorReason:'BlockedByClient'})});});await b.command('Fetch.enable',{patterns:[{urlPattern:'*',requestStage:'Request'}]});
   await b.command('Page.navigate',{url:'http://127.0.0.1:'+port+'/tests/manual/imagen-segura.html'});await b.esperar('document.querySelector("img")?.naturalWidth===1');assert.equal(await b.evaluate('window.fixture.llamadas'),1);
   await b.evaluate('document.querySelector("button").click()');await b.esperar('!document.querySelector("img").getAttribute("src")');assert.equal(await b.evaluate('window.fixture.revocadas'),1);assert.equal(externos,0);
+  await b.evaluate('document.querySelectorAll("button")[1].click()');await b.esperar('!document.querySelector("img")');assert.equal(await b.evaluate('window.fixture.revocadas'),1);
  }finally{await b?.cerrar();await vite?.close();cache.limpiar();}
 });

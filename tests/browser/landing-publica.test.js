@@ -207,6 +207,12 @@ test('landing híbrida y login real con API completamente simulada', {skip: !fs.
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
       assert.equal(llamadas.length, antes);
       await captura('acceso-publico-320', false);
+      await evaluate("document.querySelector('.hf-cliente__opciones a:nth-child(2)').click()");
+      await esperar("location.pathname === '/clientes/login' && !!document.querySelector('#titulo-acceso-cliente')");
+      await navegar('/acceso');
+      await esperar("!!document.querySelector('.hf-cliente__opciones a')");
+      await evaluate("document.querySelector('.hf-cliente__opciones a').click()");
+      await esperar("location.pathname === '/login' && !!document.querySelector('.login-premium')");
     });
     await t.test('teclado, movimiento reducido e imagen ausente', async () => {
       foto = false;

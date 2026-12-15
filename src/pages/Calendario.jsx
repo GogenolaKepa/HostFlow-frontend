@@ -302,251 +302,43 @@ function Calendario({
 
 
 
+  const [errorLimpiezas, setErrorLimpiezas] = useState(false);
+
   useEffect(() => {
-
-    const cargarCalendario =
-
-      async () => {
-
-        try {
-
-          setCargando(true);
-
-          setError("");
-
-          setCeldaSeleccionada(
-
-            null
-
-          );
-
-
-
-          const params = {
-
-            anio,
-
-            mes,
-
-          };
-
-
-
-          if (idPropiedad) {
-
-            params.idPropiedad =
-
-              idPropiedad;
-
-          }
-
-
-
-          const peticiones = [
-
-            api.get(
-
-              "/calendario",
-
-              {
-
-                params,
-
-              }
-
-            ),
-
-          ];
-
-
-
-          /*
-
-           * Si estamos filtrando una propiedad,
-
-           * pedimos también la vista general del mes
-
-           * para conservar todas las opciones del selector.
-
-           */
-
-          if (idPropiedad) {
-
-            peticiones.push(
-
-              api.get(
-
-                "/calendario",
-
-                {
-
-                  params: {
-
-                    anio,
-
-                    mes,
-
-                  },
-
-                }
-
-              )
-
-            );
-
-          }
-
-
-
-          peticiones.push(
-
-            api.get(
-
-              "/limpiezas"
-
-            ).catch(
-
-              (errorLimpiezas) => {
-
-                console.warn(
-
-                  "No se pudieron cargar las limpiezas en calendario:",
-
-                  { estadoHttp: errorLimpiezas.response?.status }
-
-                );
-
-
-
-                return {
-
-                  data: {
-
-                    limpiezas: [],
-
-                  },
-
-                };
-
-              }
-
-            )
-
-          );
-
-
-
-          const respuestas =
-
-            await Promise.all(
-
-              peticiones
-
-            );
-
-
-
-          const respuestaCalendario =
-
-            respuestas[0].data;
-
-
-
-          setCalendario(
-
-            respuestaCalendario
-
-          );
-
-
-
-          const respuestaOpciones =
-
-            idPropiedad
-
-              ? respuestas[1].data
-
-              : respuestaCalendario;
-
-
-
-          setPropiedadesFiltro(
-
-            respuestaOpciones
-
-              .propiedades || []
-
-          );
-
-
-
-          const respuestaLimpiezas =
-
-            respuestas[
-
-              respuestas.length - 1
-
-            ].data;
-
-
-
-          setLimpiezas(
-
-            respuestaLimpiezas
-
-              ?.limpiezas || []
-
-          );
-
-        } catch (err) {
-
-          console.error(
-
-            "Error al cargar calendario:",
-
-            { estadoHttp: err.response?.status }
-
-          );
-
-
-
-          setCalendario(null);
-
-          setLimpiezas([]);
-
-
-
-          setError(
-
-            err.response?.data
-
-              ?.mensaje ||
-
-              "No se pudo cargar el calendario."
-
-          );
-
-        } finally {
-
-          setCargando(false);
-
-        }
-
-      };
-
-
+    const control = new AbortController();
+    const { signal } = control;
+
+    async function cargarCalendario() {
+      setCargando(true);
+      setError("");
+      setErrorLimpiezas(false);
+      setCeldaSeleccionada(null);
+      try {
+        const periodo = { anio, mes };
+        const params = idPropiedad ? { ...periodo, idPropiedad } : periodo;
+        const calendario = api.get("/calendario", { params, signal });
+        // El calendario general conserva todas las opciones del selector.
+        const opciones = idPropiedad ? api.get("/calendario", { params: periodo, signal }) : calendario;
+        const limpiezas = api.get("/limpiezas", { signal }).catch(() => null);
+        const [respuesta, filtros, tareas] = await Promise.all([calendario, opciones, limpiezas]);
+        if (signal.aborted) return;
+        setCalendario(respuesta.data);
+        setPropiedadesFiltro(filtros.data.propiedades || []);
+        setLimpiezas(tareas?.data?.limpiezas || []);
+        setErrorLimpiezas(tareas === null);
+      } catch (error) {
+        if (signal.aborted) return;
+        setCalendario(null);
+        setLimpiezas([]);
+        setError(error.response?.data?.mensaje || "No se pudo cargar el calendario.");
+      } finally {
+        if (!signal.aborted) setCargando(false);
+      }
+    }
 
     cargarCalendario();
-
-  }, [
-
-    anio,
-
-    mes,
-
-    idPropiedad,
-
-  ]);
+    return () => control.abort();
+  }, [anio, mes, idPropiedad]);
 
 
 
@@ -1493,6 +1285,9 @@ function Calendario({
   return (
 
     <section className="calendar-page">
+      {errorLimpiezas && <p className="error" role="status">
+        No se pudieron cargar las limpiezas. Las reservas siguen disponibles.
+      </p>}
 
       <div className="calendar-header">
 

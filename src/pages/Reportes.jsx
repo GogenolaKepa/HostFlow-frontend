@@ -110,39 +110,25 @@ function Reportes({mostrarImportes = false}) {
   // CARGA
   // =========================================================
 
+  const [revisionOpciones, setRevisionOpciones] = useState(0);
+  const [estadoOpciones, setEstadoOpciones] = useState('cargando');
   useEffect(() => {
-    obtenerOpciones();
-  }, []);
+    const control = new AbortController();
+    api.get("/dashboard/reportes/opciones", {signal: control.signal}).then(({data}) => {
+      if (control.signal.aborted) return;
+      setOpciones(data.opciones || {propiedades: [], canales: [], estados: []});
+      setEstadoOpciones('listas');
+    }).catch(() => {
+      if (!control.signal.aborted) setEstadoOpciones('error');
+    });
+    return () => control.abort();
+  }, [revisionOpciones]);
 
   useEffect(() => {
     obtenerReportes(
       filtrosAplicados
     );
   }, [filtrosAplicados]);
-
-  const obtenerOpciones =
-    async () => {
-      try {
-        const response =
-          await api.get(
-            "/dashboard/reportes/opciones"
-          );
-
-        setOpciones(
-          response.data
-            .opciones || {
-            propiedades: [],
-            canales: [],
-            estados: [],
-          }
-        );
-      } catch (error) {
-        console.error(
-          "No se pudieron cargar las opciones de filtros:",
-          { estadoHttp: error.response?.status }
-        );
-      }
-    };
 
   const obtenerReportes = (filtros=filtrosAplicados) => lecturaReporte.current.consultar(filtros,{
     inicio:()=>{setDatos(null);setCargando(true);setError('');setMostrarGenerador(false);setErrorExportacion('');},
@@ -2353,6 +2339,14 @@ function Reportes({mostrarImportes = false}) {
 
       {tienePermiso('reportes.economia')&&datos?.periodo&&<ResumenMonetario filtros={{fechaDesde:datos.periodo.fechaDesde,fechaHasta:datos.periodo.fechaHasta,...datos.filtros}} exportable abierto={mostrarImportes} />}
 
+      {estadoOpciones === 'error' && <div className="reportes-error">
+        <p role="alert">No se pudieron cargar las opciones de filtros.</p>
+        <button type="button" className="secondary-button" onClick={() => {
+          setEstadoOpciones('reintentando');
+          setRevisionOpciones(revision => revision + 1);
+        }}>Reintentar opciones de filtros</button>
+      </div>}
+      {estadoOpciones === 'reintentando' && <p role="status">Consultando opciones de filtros…</p>}
       {mostrarFiltros && (
         <form
           className="reportes-filter-panel"

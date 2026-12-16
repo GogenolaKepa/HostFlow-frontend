@@ -86,7 +86,7 @@ export default function RolesEmpresa({ cerrar }) {
           </div></td></tr>)}
       </tbody>
     </table></div>}
-    {borrador && <SecurityDialog className="rbac-dialog" title={borrador.consulta ? "Consultar rol" : borrador.id ? "Editar rol" : "Nuevo rol"}
+    {borrador && <SecurityDialog className={borrador.consulta ? "rbac-dialog" : "rbac-dialog rbac-dialog--editor"} title={borrador.consulta ? "Consultar rol" : borrador.id ? "Editar rol" : "Nuevo rol"}
       description="Los cambios de permisos cierran las sesiones de los usuarios de este rol."
       busy={ocupado} onClose={() => setBorrador(null)}>
       <form onSubmit={guardar}>

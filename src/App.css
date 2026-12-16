@@ -16527,3 +16527,13 @@ svg {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.rbac-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.rbac-description { display: block; margin-top: .35rem; overflow-wrap: anywhere; }
+.rbac-permissions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin-block: 1rem; }
+.rbac-permissions fieldset { min-width: 0; border: 1px solid var(--security-border); border-radius: .6rem; padding: .6rem .8rem; }
+.rbac-permissions label { display: flex; gap: .55rem; align-items: center; }
+.rbac-permissions input { width: auto; }
+
+.rbac-dialog form { padding: 1rem clamp(1rem, 4vw, 1.65rem) 0; }
+.rbac-dialog form > p { margin: .8rem 0; }

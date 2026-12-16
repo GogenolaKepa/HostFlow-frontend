@@ -1,3 +1,4 @@
+import { usePermisos } from "../context/PermisosContext";
 import CargaPagina from "../components/CargaPagina";
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../services/api";
@@ -7,6 +8,7 @@ import {useBorradorProtegido,useProtectorBorradores} from '../context/Borradores
 import {huespedVacio,formularioDesdeHuesped,payloadHuesped,listaHuespedesValida,guardadoHuespedValido,filtrarHuespedes} from '../services/formularioHuesped';
 
 function Huespedes({ onVerReserva }) {
+  const permite = usePermisos();
   const {protector}=useProtectorBorradores(),envio=useRef(false),vivo=useRef(true),consulta=useRef(null),baseFormulario=useRef(huespedVacio());
   const [guardando,setGuardando]=useState(false),[bloqueado,setBloqueado]=useState(false);
   const [busqueda,setBusqueda]=useState('');
@@ -164,14 +166,14 @@ function Huespedes({ onVerReserva }) {
 
         <div className="page-actions">
         <button type="button" className="secondary-button" disabled={guardando} onClick={obtenerHuespedes}>Recargar huéspedes</button>
-        <button
+        {permite("huespedes.crear") && (<button
           className="primary-button"
           onClick={
             abrirFormularioNuevoHuesped
           }
         >
           Agregar huésped manual
-        </button>
+        </button>)}
         </div>
       </div>
 
@@ -463,7 +465,7 @@ function Huespedes({ onVerReserva }) {
                         Ver huésped
                       </button>
 
-                      <button
+                      {permite("huespedes.modificar") && (<button
                         className="secondary-button"
                         onClick={() =>
                           editarHuesped(
@@ -472,7 +474,7 @@ function Huespedes({ onVerReserva }) {
                         }
                       >
                         Editar
-                      </button>
+                      </button>)}
                     </div>
                   </td>
                 </tr>
@@ -596,7 +598,7 @@ function Huespedes({ onVerReserva }) {
                   Ver huésped
                 </button>
 
-                <button
+                {permite("huespedes.modificar") && (<button
                   type="button"
                   className="secondary-button"
                   onClick={() =>
@@ -606,7 +608,7 @@ function Huespedes({ onVerReserva }) {
                   }
                 >
                   Editar
-                </button>
+                </button>)}
               </div>
             </article>
           )

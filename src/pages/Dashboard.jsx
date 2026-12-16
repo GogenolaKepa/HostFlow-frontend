@@ -1,3 +1,4 @@
+import { puedeAbrirSeccion } from "../services/navegacionSistema";
 import CargaPagina from "../components/CargaPagina";
 import { useNavegacionSistema } from "../hooks/useNavegacionSistema";
 import { usePermisos } from "../context/PermisosContext";
@@ -850,7 +851,7 @@ function Dashboard({ usuario, ambitoVisual, onLogout: cerrarSesion, onSesionActu
   const itemsVisibles = [...ITEMS_NAVEGACION,
     ...(tienePermiso('notificaciones.ver') ? [{ id: 'notificaciones', label: 'Notificaciones', icono: 'notificaciones' }] : []),
     ...(puedeGestionarUsuarios(usuario) ? [{ id: "usuarios", label: "Usuarios", icono: "huespedes" }] : []),
-  ];
+  ].filter(item => puedeAbrirSeccion(usuario, item.id));
 
 
 
@@ -1137,6 +1138,8 @@ function Dashboard({ usuario, ambitoVisual, onLogout: cerrarSesion, onSesionActu
 
 
 
+
+    if (!tienePermiso("dashboard.ver")) return undefined;
 
     obtenerDashboard();
 
@@ -2858,7 +2861,7 @@ function Dashboard({ usuario, ambitoVisual, onLogout: cerrarSesion, onSesionActu
 
 
 
-                      usuario.rol
+                      usuario.rolAcceso?.nombre || usuario.rol
 
 
 
@@ -3385,7 +3388,7 @@ function Dashboard({ usuario, ambitoVisual, onLogout: cerrarSesion, onSesionActu
 
 
 
-                {usuario.rol}
+                {usuario.rolAcceso?.nombre || usuario.rol}
 
 
 
@@ -3722,7 +3725,7 @@ function Dashboard({ usuario, ambitoVisual, onLogout: cerrarSesion, onSesionActu
 
 
 
-              <RoleBadge rol={usuario.rol} />
+              <RoleBadge rol={usuario.rolAcceso?.nombre || usuario.rol} />
 
 
 

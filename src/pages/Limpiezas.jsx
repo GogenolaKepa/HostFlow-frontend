@@ -534,7 +534,7 @@ function Limpiezas({ onVerReserva }) {
 
                       <td>
                         <div className="limpiezas-actions">
-                          {tarea.estado === "Pendiente" && (
+                          {tienePermiso("limpiezas.estado") && tarea.estado === "Pendiente" && (
                             <button
                               type="button"
                               className="limpiezas-action-button limpiezas-action-button--primary"
@@ -547,7 +547,7 @@ function Limpiezas({ onVerReserva }) {
                             </button>
                           )}
 
-                          {tarea.estado === "En progreso" && (
+                          {tienePermiso("limpiezas.estado") && tarea.estado === "En progreso" && (
                             <button
                               type="button"
                               className="limpiezas-action-button limpiezas-action-button--success"
@@ -687,10 +687,10 @@ function Limpiezas({ onVerReserva }) {
                     )}
                   </div>
 
-                  {(tarea.estado === "Pendiente" ||
+                  {tienePermiso("limpiezas.estado") && (tarea.estado === "Pendiente" ||
                     tarea.estado === "En progreso") && (
                     <div className="limpiezas-mobile-actions">
-                      {tarea.estado === "Pendiente" && (
+                      {tienePermiso("limpiezas.estado") && tarea.estado === "Pendiente" && (
                         <button
                           type="button"
                           className="limpiezas-action-button limpiezas-action-button--primary"
@@ -703,7 +703,7 @@ function Limpiezas({ onVerReserva }) {
                         </button>
                       )}
 
-                      {tarea.estado === "En progreso" && (
+                      {tienePermiso("limpiezas.estado") && tarea.estado === "En progreso" && (
                         <button
                           type="button"
                           className="limpiezas-action-button limpiezas-action-button--success"

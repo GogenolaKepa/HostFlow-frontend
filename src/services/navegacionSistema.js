@@ -13,13 +13,23 @@ const apartados = {
 };
 const marca = 'hostflowNavegacion';
 
+const permisosSeccion = {inicio:"dashboard.ver", calendario:"calendario.ver", reservas:"reservas.ver",
+  limpiezas:"limpiezas.ver", huespedes:"huespedes.ver", notificaciones:"notificaciones.ver", configuracion:"notificaciones.preferencias"};
+
+export function puedeAbrirSeccion(usuario, seccion) {
+  if (usuario?.rolAcceso?.tipo !== "personalizado" || seccion === "mi-cuenta") return true;
+  return usuario.permisos?.includes(permisosSeccion[seccion]) === true;
+}
+
 export function resolverRutaSistema(pathname, usuario) {
   const [seccionSolicitada, apartadoSolicitado, extra] = pathname.replace(/^\/+|\/+$/g, '').split('/');
   let seccion = Object.hasOwn(titulos, seccionSolicitada) && !extra ? seccionSolicitada : 'inicio';
   if (apartadoSolicitado && seccion !== 'configuracion') seccion = 'inicio';
   if (seccion === 'usuarios' && !puedeGestionarUsuarios(usuario)) seccion = 'inicio';
   if (seccion === 'notificaciones' && !usuario?.permisos?.includes('notificaciones.ver')) seccion = 'inicio';
+  if (!puedeAbrirSeccion(usuario, seccion)) seccion = 'mi-cuenta';
   let apartado = seccion === 'configuracion' && Object.hasOwn(apartados, apartadoSolicitado) ? apartadoSolicitado : 'apariencia';
+  if (seccion === 'configuracion' && usuario?.rolAcceso?.tipo === 'personalizado') apartado = 'notificaciones';
   const permisos = usuario?.permisos || [];
   if ((['empresa', 'operativas', 'monedas'].includes(apartado) && !permisos.includes('configuracion.ver')) ||
       (apartado === 'notificaciones' && !permisos.includes('notificaciones.preferencias')) ||

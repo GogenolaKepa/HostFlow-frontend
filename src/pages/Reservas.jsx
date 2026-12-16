@@ -1208,15 +1208,15 @@ function Reservas() {
       api.get(
         `/reservas/${reserva.idReserva}/eventos`, { signal: consulta.signal }
       ).then(respuesta => leerListaDetalle(respuesta, 'eventos')),
-      api.get(
+      tienePermiso("mensajes.ver") ? api.get(
         `/reservas/${reserva.idReserva}/mensajes`, { signal: consulta.signal }
-      ).then(respuesta => leerListaDetalle(respuesta, 'mensajes')),
-      api.get(
+      ).then(respuesta => leerListaDetalle(respuesta, 'mensajes')) : Promise.resolve([]),
+      tienePermiso("incidencias.ver") ? api.get(
         `/reservas/${reserva.idReserva}/incidencias`, { signal: consulta.signal }
-      ).then(respuesta => leerListaDetalle(respuesta, 'incidencias')),
-      api.get(
+      ).then(respuesta => leerListaDetalle(respuesta, 'incidencias')) : Promise.resolve([]),
+      tienePermiso("observaciones.ver") ? api.get(
         `/reservas/${reserva.idReserva}/observaciones`, { signal: consulta.signal }
-      ).then(respuesta => leerListaDetalle(respuesta, 'observaciones')),
+      ).then(respuesta => leerListaDetalle(respuesta, 'observaciones')) : Promise.resolve([]),
     ]);
 
     if (consulta.signal.aborted || consultaDetalle.current !== consulta) return;
@@ -2349,7 +2349,7 @@ function Reservas() {
             )}
           </button>
 
-          <button
+          {tienePermiso("reservas.crear") && (<button
             type="button"
             className="primary-button"
             onClick={() => {
@@ -2369,7 +2369,7 @@ function Reservas() {
             {mostrarFormulario
               ? "Cerrar formulario"
               : "Nueva reserva"}
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -5159,7 +5159,7 @@ function Reservas() {
                   )}
                 </section>
 
-                <section className="reservation-detail-card reservation-detail-card--wide reservation-messages-card">
+                {tienePermiso("mensajes.ver") && (<section className="reservation-detail-card reservation-detail-card--wide reservation-messages-card">
                   <div className="reservation-detail-card-title reservation-messages-title">
                     <span className="reservation-detail-icon reservation-detail-icon--messages">
                       ✉
@@ -5319,9 +5319,9 @@ function Reservas() {
                       </form>
                     </>
                   )}
-                </section>
+                </section>)}
 
-                <section className="reservation-detail-card reservation-detail-card--wide reservation-incidents-card">
+                {tienePermiso("incidencias.ver") && (<section className="reservation-detail-card reservation-detail-card--wide reservation-incidents-card">
                   <div className="reservation-detail-card-title reservation-incidents-title">
                     <span className="reservation-detail-icon reservation-detail-icon--incidents">
                       !
@@ -5754,9 +5754,9 @@ function Reservas() {
                       )}
                     </div>
                   )}
-                </section>
+                </section>)}
 
-                <section className="reservation-detail-card reservation-detail-card--wide reservation-notes-card">
+                {tienePermiso("observaciones.ver") && (<section className="reservation-detail-card reservation-detail-card--wide reservation-notes-card">
                   <div className="reservation-detail-card-title reservation-notes-title">
                     <span className="reservation-detail-icon reservation-detail-icon--notes">
                       ✎
@@ -6063,7 +6063,7 @@ function Reservas() {
                       )}
                     </div>
                   )}
-                </section>
+                </section>)}
               </div>
 
               <footer className="reservation-detail-footer">

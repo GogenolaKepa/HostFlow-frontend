@@ -8,14 +8,15 @@ import { AccountAvatar, PasswordField, PasswordRules, RoleBadge, SecurityDialog,
 import {InvitacionesDelProducto} from '../components/autenticacion/ProductoComercial';
 
 import RolesEmpresa from "../components/security/RolesEmpresa";
-import AsignarRol from "../components/security/AsignarRol";
 
 function Usuarios({ usuarioActual, onSesionActualizada }) {
   const permite = usePermisos();
   const invitacionesEquipo = useComercial()?.capacidades?.invitacionesEquipo === true;
   const [datos, setDatos] = useState({ usuarios: [], total: 0 });
   const [gestionRoles, setGestionRoles] = useState(false);
-  const [asignacion, setAsignacion] = useState(null);
+  const [usuarioEditado, setUsuarioEditado] = useState(null);
+  const [catalogoEmpresa, setCatalogoEmpresa] = useState(null);
+  const [errorRoles, setErrorRoles] = useState("");
   const [roles, setRoles] = useState([]);
   const [filtros, setFiltros] = useState({ busqueda: "", estado: "", pagina: 1 });
   const [busqueda, setBusqueda] = useState("");
@@ -44,10 +45,28 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
     return () => controller.abort();
   }, [filtros, recarga, permite]);
 
+  const puedeEditarDatos = permite("usuarios.modificar");
+  const puedeAsignar = usuario => permite("usuarios.asignarRol") &&
+    usuario.rolEmpresaAsignable === true && usuario.idUsuario !== usuarioActual.idUsuario;
+  const idAsignable = usuarioEditado && puedeAsignar(usuarioEditado) ? usuarioEditado.idUsuario : null;
+  const valorRol = usuario => usuario.rolAcceso ? "empresa:" + usuario.rolAcceso.id : usuario.rol;
+
+  useEffect(() => {
+    if (!idAsignable) return;
+    const controller = new AbortController();
+    api.get("/roles/asignables", { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setCatalogoEmpresa(data.roles); })
+      .catch(fallo => { if (!controller.signal.aborted) setErrorRoles(mensajeCuenta(fallo)); });
+    return () => controller.abort();
+  }, [idAsignable]);
+
   function abrirFormulario(usuario) {
+    setUsuarioEditado(usuario);
+    setCatalogoEmpresa(null);
+    setErrorRoles("");
     setError(""); setMensaje(""); setReset(null); setPasswordTemporal(""); setConfirmacion("");
     setFormulario(usuario ? { idUsuario: usuario.idUsuario, nombre: usuario.nombre, email: usuario.email,
-      rol: roles.some((r) => r.nombre === usuario.rol) ? usuario.rol : "", versionRegistro: usuario.versionRegistro }
+      rol: valorRol(usuario) }
       : { nombre: "", email: "", rol: "Operador" });
   }
 
@@ -57,22 +76,52 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
     if (creando && invitacionesEquipo) { cerrarFormulario(); return; }
     const validacion = creando ? validarPasswordNueva(passwordTemporal, confirmacion) : "";
     if (validacion) { setError(validacion); return; }
+    const cambioRol = !creando && formulario.rol !== valorRol(usuarioEditado);
+    const rolEmpresa = catalogoEmpresa?.find(rol => "empresa:" + rol.id === formulario.rol);
+    const rolPorAsignacion = cambioRol && Boolean(rolEmpresa || usuarioEditado.rolAcceso);
+    if (cambioRol && !opcionesRol.some(rol => rol.valor === formulario.rol)) return;
     if (!confirmado && formulario.idUsuario === usuarioActual.idUsuario &&
-        (formulario.email !== usuarioActual.email || formulario.rol !== usuarioActual.rol)) {
+        (formulario.email !== usuarioEditado.email || cambioRol)) {
       setAccion({ tipo: "guardar", titulo: "Confirmar cambios en tu cuenta", descripcion: "Cambiar tu correo o rol cerrará todas tus sesiones. Tendrás que volver a iniciar sesión con los datos actualizados.", boton: "Confirmar cambios" });
       return;
     }
     setOcupado(true); setError(""); setMensaje("");
+    let datosGuardados = false;
     try {
-      const { idUsuario, ...campos } = formulario;
-      const response = creando ? await api.post("/usuarios", { ...campos, passwordTemporal })
-        : await api.put(`/usuarios/${idUsuario}`, campos);
-      setFormulario(null); setPasswordTemporal(""); setConfirmacion("");
-      if (response.data.sesionRevocada) { limpiarSesion(); return; }
-      if (!creando && idUsuario === usuarioActual.idUsuario) onSesionActualizada(response.data, response.config.tokenSesion);
+      const { idUsuario, nombre, email, rol } = formulario;
+      if (creando) {
+        await api.post("/usuarios", { nombre, email, rol, passwordTemporal });
+      } else {
+        let versionRegistro = usuarioEditado.versionRegistro;
+        const cambioDatos = puedeEditarDatos && (nombre !== usuarioEditado.nombre || email !== usuarioEditado.email);
+        if (cambioDatos || (cambioRol && !rolPorAsignacion)) {
+          const response = await api.put("/usuarios/" + idUsuario, {
+            nombre, email, rol: rolPorAsignacion || !cambioRol ? usuarioEditado.rol : rol, versionRegistro,
+          });
+          if (response.data.sesionRevocada) { cerrarFormulario(); limpiarSesion(); return; }
+          if (idUsuario === usuarioActual.idUsuario) onSesionActualizada(response.data, response.config.tokenSesion);
+          if (rolPorAsignacion) {
+            datosGuardados = true;
+            versionRegistro = response.data.usuario.versionRegistro;
+            setUsuarioEditado({ ...usuarioEditado, ...response.data.usuario });
+            setFormulario({ ...formulario, nombre: response.data.usuario.nombre, email: response.data.usuario.email });
+          }
+        }
+        if (rolPorAsignacion) {
+          await api.put("/usuarios/" + idUsuario + "/rol", {
+            idRolEmpresa: rolEmpresa?.id ?? null,
+            versionRegistro,
+            ...(rolEmpresa ? { versionRol: rolEmpresa.versionRegistro } : {}),
+          });
+        }
+      }
+      cerrarFormulario();
       setMensaje(creando ? "Cuenta creada. Compartí la contraseña temporal por un medio privado; deberá cambiarla al ingresar." : "Cuenta actualizada.");
       setRecarga((n) => n + 1);
-    } catch (fallo) { setError(mensajeCuenta(fallo)); }
+    } catch (fallo) {
+      if (datosGuardados) setRecarga(n => n + 1);
+      setError((datosGuardados ? "Los datos se guardaron. No se pudo confirmar el cambio de rol. " : "") + mensajeCuenta(fallo));
+    }
     finally { setOcupado(false); }
   }
 
@@ -106,11 +155,21 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
     finally { setOcupado(false); }
   }
 
-  function cerrarFormulario() { setFormulario(null); setReset(null); setPasswordTemporal(""); setConfirmacion(""); setError(""); }
+  function cerrarFormulario() { setUsuarioEditado(null); setFormulario(null); setReset(null); setPasswordTemporal(""); setConfirmacion(""); setError(""); }
   function limpiarFiltros() { setBusqueda(""); setFiltros({ busqueda: "", estado: "", pagina: 1 }); }
   const tieneFiltros = Boolean(filtros.busqueda || filtros.estado);
   const totalPaginas = Math.max(1, Math.ceil(datos.total / 25));
   const conPassword = Boolean(reset || (formulario && !formulario.idUsuario));
+
+  const opcionesRol = roles.filter(rol => {
+    if (!usuarioEditado) return true;
+    if (usuarioEditado.rolAcceso) return Boolean(idAsignable && catalogoEmpresa && rol.nombre === "Operador");
+    return puedeEditarDatos || Boolean(idAsignable && catalogoEmpresa && rol.nombre === "Operador");
+  }).map(rol => ({ valor: rol.nombre, nombre: rol.nombre }));
+  for (const rol of catalogoEmpresa ?? []) {
+    if (rol.activo !== false) opcionesRol.push({ valor: "empresa:" + rol.id, nombre: rol.nombre });
+  }
+  const rolActualEnCatalogo = opcionesRol.some(rol => rol.valor === formulario?.rol);
 
   if (!permite("usuarios.ver")) return <p role="alert">No tenés permiso para administrar usuarios.</p>;
   if (gestionRoles && permite("roles.ver")) return <RolesEmpresa cerrar={() => setGestionRoles(false)} />;
@@ -142,9 +201,7 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
             <td data-label="Rol"><RoleBadge rol={usuario.rolAcceso?.nombre || usuario.rol} /></td>
             <td data-label="Estado"><span className={`security-badge ${usuario.estado === "Activo" ? "" : "security-badge--inactive"}`}><span className="security-status-dot" aria-hidden="true" />{usuario.estado}</span></td>
             <td data-label="Acciones"><div className="security-actions security-row-actions">
-              {permite("roles.ver") && usuario.rolEmpresaAsignable === true &&
-                <button type="button" className="security-row-action" onClick={() => setAsignacion(usuario)}>Asignar rol</button>}
-              {permite("usuarios.modificar") && <button type="button" className="security-row-action" disabled={ocupado} onClick={() => abrirFormulario(usuario)}><SecurityIcon name="edit" />Editar</button>}
+              {(puedeEditarDatos || puedeAsignar(usuario)) && <button type="button" className="security-row-action" disabled={ocupado} onClick={() => abrirFormulario(usuario)}><SecurityIcon name="edit" />Editar</button>}
               {permite("usuarios.estado") && <button type="button" className={`security-row-action ${usuario.estado === "Activo" ? "security-row-action--danger" : "security-row-action--positive"}`} disabled={ocupado} onClick={() => { setError(""); setMensaje(""); setAccion({ tipo: "estado", usuario, titulo: `${usuario.estado === "Activo" ? "Desactivar" : "Activar"} usuario`, descripcion: `${usuario.nombre}: ${usuario.estado === "Activo" ? "no podrá iniciar sesión hasta que vuelvas a activar su cuenta" : "volverá a tener acceso con su rol actual"}. Se invalidarán sus sesiones anteriores.`, boton: usuario.estado === "Activo" ? "Desactivar cuenta" : "Activar cuenta", danger: usuario.estado === "Activo" }); }}><SecurityIcon name={usuario.estado === "Activo" ? "off" : "check"} />{usuario.estado === "Activo" ? "Desactivar" : "Activar"}</button>}
               {permite("usuarios.restablecer") && usuario.idUsuario !== usuarioActual.idUsuario && <button type="button" className="security-row-action" disabled={ocupado} onClick={() => { setFormulario(null); setReset(usuario); setPasswordTemporal(""); setConfirmacion(""); setError(""); setMensaje(""); }}><SecurityIcon name="lock" />Restablecer</button>}
             </div></td>
@@ -158,18 +215,33 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
         <form className="security-user-form" onSubmit={reset ? restablecer : guardar} aria-busy={ocupado}>
           {error && <SecurityFeedback error>{error}<button type="button" disabled={ocupado} aria-label="Descartar formulario y recargar datos" onClick={() => { cerrarFormulario(); setRecarga(n => n + 1); }}>Recargar datos</button></SecurityFeedback>}
           {formulario && <div className="security-form-grid">
-            <div className="security-field"><label htmlFor="usuario-nombre">Nombre completo</label><input id="usuario-nombre" value={formulario.nombre} maxLength={120} required disabled={ocupado} autoComplete="off" onChange={(e) => setFormulario({ ...formulario, nombre: e.target.value })} /></div>
-            <div className="security-field"><label htmlFor="usuario-email">Correo electrónico</label><input id="usuario-email" type="email" value={formulario.email} maxLength={254} required disabled={ocupado} autoComplete="off" onChange={(e) => setFormulario({ ...formulario, email: e.target.value })} /></div>
-            <div className="security-field security-field--wide"><label htmlFor="usuario-rol">Rol de acceso</label><select id="usuario-rol" value={formulario.rol} required disabled={ocupado || Boolean(datos.usuarios.find(u => u.idUsuario === formulario.idUsuario)?.rolAcceso)} aria-describedby="usuario-rol-ayuda" onChange={(e) => setFormulario({ ...formulario, rol: e.target.value })}><option value="" disabled>Seleccioná un rol</option>{roles.map((rol) => <option key={rol.nombre} value={rol.nombre}>{rol.nombre}</option>)}</select><p id="usuario-rol-ayuda" className="security-field-help">{formulario.rol === "Administrador" ? "Gestiona usuarios, seguridad y todas las funciones de HostFlow." : formulario.rol === "Operador" ? "Realiza tareas operativas, sin administrar usuarios ni acceder a información económica." : "Elegí uno de los roles habilitados."}</p></div>
+            <div className="security-field"><label htmlFor="usuario-nombre">Nombre completo</label><input id="usuario-nombre" value={formulario.nombre} maxLength={120} required disabled={ocupado || Boolean(usuarioEditado && !puedeEditarDatos)} autoComplete="off" onChange={(e) => setFormulario({ ...formulario, nombre: e.target.value })} /></div>
+            <div className="security-field"><label htmlFor="usuario-email">Correo electrónico</label><input id="usuario-email" type="email" value={formulario.email} maxLength={254} required disabled={ocupado || Boolean(usuarioEditado && !puedeEditarDatos)} autoComplete="off" onChange={(e) => setFormulario({ ...formulario, email: e.target.value })} /></div>
+            <div className="security-field security-field--wide">
+              <label htmlFor="usuario-rol">Rol de acceso</label>
+              <select id="usuario-rol" value={formulario.rol} required disabled={ocupado || !opcionesRol.length}
+                aria-describedby="usuario-rol-ayuda" onChange={e => setFormulario({ ...formulario, rol: e.target.value })}>
+                {!rolActualEnCatalogo && <option value={formulario.rol} disabled>
+                  {usuarioEditado?.rolAcceso?.nombre || formulario.rol || "Seleccioná un rol"}
+                  {usuarioEditado?.rolAcceso?.activo === false ? " · archivado" : ""}
+                </option>}
+                {opcionesRol.map(rol => <option key={rol.valor} value={rol.valor}>{rol.nombre}</option>)}
+              </select>
+              <p id="usuario-rol-ayuda" className="security-field-help">
+                {errorRoles ? "No se pudieron cargar los roles personalizados. " + errorRoles
+                  : idAsignable && !catalogoEmpresa ? "Cargando roles personalizados…"
+                  : usuarioEditado?.rolAcceso && idAsignable ? "Para asignar Administrador, primero guardá el rol Operador."
+                  : formulario.rol === "Administrador" ? "Gestiona usuarios, seguridad y todas las funciones de HostFlow."
+                  : formulario.rol === "Operador" ? "Realiza tareas operativas, sin administrar usuarios ni acceder a información económica."
+                  : "Elegí uno de los roles habilitados."}
+              </p>
+            </div>
           </div>}
           {conPassword && <><div className="security-form-grid security-form-passwords"><PasswordField id="usuario-password" label="Contraseña temporal" value={passwordTemporal} disabled={ocupado} describedBy="usuario-password-ayuda" onChange={(e) => setPasswordTemporal(e.target.value)} /><PasswordField id="usuario-confirmacion" label="Repetir contraseña temporal" value={confirmacion} disabled={ocupado} describedBy="usuario-password-ayuda" onChange={(e) => setConfirmacion(e.target.value)} /></div><PasswordRules id="usuario-password-ayuda" password={passwordTemporal} confirmacion={confirmacion} /></>}
           <div className="security-notice"><SecurityIcon name="lock" /><p>{reset ? "Se cerrarán sus sesiones y deberá cambiar esta contraseña al ingresar. El estado de la cuenta no cambia." : conPassword ? "Compartí la contraseña temporal por un medio privado. Deberá cambiarla en su primer ingreso." : "Cambiar el correo o el rol cerrará todas las sesiones de esta cuenta. La protección del último Administrador sigue vigente."}</p></div>
           <div className="security-dialog-actions"><button type="button" className="secondary-button" disabled={ocupado} onClick={cerrarFormulario}>Cancelar</button><button className="primary-button" disabled={ocupado}>{ocupado ? "Guardando…" : reset ? "Restablecer contraseña" : formulario.idUsuario ? "Guardar cambios" : "Crear usuario"}</button></div>
         </form>
       </SecurityDialog>}
-      {asignacion && <AsignarRol usuario={asignacion} cerrar={() => setAsignacion(null)} alGuardar={() => {
-        setAsignacion(null); setMensaje("Rol asignado."); setRecarga(n => n + 1);
-      }} />}
       {accion && <SecurityDialog compact title={accion.titulo} description={accion.descripcion} onClose={() => setAccion(null)} busy={ocupado}><div className="security-dialog-actions"><button type="button" className="secondary-button" disabled={ocupado} onClick={() => setAccion(null)}>Cancelar</button><button type="button" className={accion.danger ? "security-danger-button" : "primary-button"} disabled={ocupado} onClick={confirmarAccion}>{ocupado ? "Guardando…" : accion.boton}</button></div></SecurityDialog>}
     </section>
   );

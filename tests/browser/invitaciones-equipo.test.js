@@ -22,7 +22,7 @@ test('Usuarios e invitaciones con el build de Pages y API de prueba interceptada
   const {command,evaluate} = navegador;
   const invitada = {id,nombre:'Invitada ficticia',email:'alta@example.invalid',estado:'Pendiente',expiraEn:'2099-01-01T00:00:00.000Z'};
   const empleado = {idUsuario:12,nombre:'Operador ficticio',email:'operador@example.invalid',rol:'Operador',estado:'Activo',versionRegistro:revision};
-  const permisos = ['dashboard.ver','usuarios.ver','usuarios.crear','usuarios.modificar','usuarios.estado','usuarios.restablecer'];
+  const permisos = ['usuarios.asignarRol','dashboard.ver','usuarios.ver','usuarios.crear','usuarios.modificar','usuarios.estado','usuarios.restablecer'];
   const llamadas = [];
   let solicitudes = 0, habilitado = true, estado = 'Pendiente', ocupados = 2, rol = 'Administrador', errorInvitar = null;
   const esperar = async expresion => {
@@ -49,7 +49,8 @@ test('Usuarios e invitaciones con el build de Pages y API de prueba interceptada
     if(ruta==='/api/suscripcion/contexto') return [200,{contexto:'a'.repeat(42)+'A',expiraEn:'2099-01-01T00:00:00.000Z'}];
     if(ruta==='/api/suscripcion/actual') return [200,{empresaId:2,plan:{codigo:'profesional',nombre:'Profesional',usuarios:3,propiedades:10},ciclo:'mensual',
       consumo:{propiedades:0,usuarios:1,invitacionesPendientes:ocupados-1,usuariosOcupados:ocupados}}];
-    if(ruta==='/api/usuarios') return [200,{usuarios:[empleado],total:1}];
+    if(ruta==='/api/usuarios') return [200,{usuarios:[{...empleado,rolEmpresaAsignable:empleado.rol==='Operador'}],total:1}];
+    if(ruta==='/api/roles/asignables') return [200,{roles:[{id:7,nombre:'Recepcion',activo:true,versionRegistro:revision},{id:8,nombre:'Archivado',activo:false,versionRegistro:revision}]}];
     if(ruta==='/api/roles') return [200,{roles:[{nombre:'Administrador'},{nombre:'Operador'}]}];
     if(ruta==='/api/dashboard/resumen') return [200,{resumen:{propiedadesActivas:0,reservasActivas:0,huespedesRegistrados:0,ocupacionMensual:0},alertas:[],proximasReservas:[]}];
     if(ruta==='/api/dashboard/historico') return [200,{historico:[]}];
@@ -65,7 +66,14 @@ test('Usuarios e invitaciones con el build de Pages y API de prueba interceptada
     if(ruta===equipo+'/'+id+'/revocar') { estado='Revocada'; ocupados=1; return [204]; }
     if(ruta===equipo+'/validar') return body.token===token?[204]:[400,{codigo:'ENLACE_INVALIDO'}];
     if(ruta===equipo+'/confirmar') return [204];
-    if(ruta==='/api/usuarios/12' && metodo==='PUT') { empleado.rol=body.rol; return [200,{usuario:empleado,sesionRevocada:false}]; }
+    if(ruta==='/api/usuarios/12' && metodo==='PUT') { empleado.rol=body.rol; empleado.nombre=body.nombre; empleado.versionRegistro='0000000000000002'; return [200,{usuario:empleado,sesionRevocada:false}]; }
+    if(ruta==='/api/usuarios/12/rol' && metodo==='PUT') {
+      if(body.versionRegistro!==empleado.versionRegistro) return [409,{codigo:'REVISION_VENCIDA'}];
+      if(body.idRolEmpresa===7) empleado.rolAcceso={id:7,nombre:'Recepcion',activo:true};
+      else delete empleado.rolAcceso;
+      empleado.versionRegistro='0000000000000003';
+      return [200,empleado];
+    }
     if(ruta==='/api/usuarios/12/estado' && metodo==='PATCH') { empleado.estado=body.estado; return [200,{usuario:empleado,sesionRevocada:false}]; }
     return [404,{codigo:'RUTA_NO_DISPONIBLE'}];
   }
@@ -134,6 +142,30 @@ test('Usuarios e invitaciones con el build de Pages y API de prueba interceptada
     await esperar(texto('Revocada'));
     await esperar(texto('2 cupos disponibles'));
 
+    const cambiarRol = valor => evaluate('(()=>{const e=document.querySelector("#usuario-rol");e.value='+JSON.stringify(valor)+';e.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    assert.equal(await evaluate(texto('Asignar rol')),false);
+    await boton('Editar','.security-row-actions button');
+    await esperar('!!document.querySelector("#usuario-rol option[value=\'empresa:7\']")');
+    assert.equal(await evaluate('document.querySelectorAll("dialog select").length'),1);
+    assert.equal(await evaluate(texto('Archivado')),false);
+    await escribir('#usuario-nombre','Nuevo nombre ficticio');
+    await cambiarRol('empresa:7');
+    await boton('Guardar cambios','dialog button');
+    await esperar(texto('Recepcion')+' && !document.querySelector("dialog")');
+    assert.equal(empleado.nombre,'Nuevo nombre ficticio');
+    assert.deepEqual(llamadas.find(l=>l.ruta==='/api/usuarios/12/rol').body,
+      {idRolEmpresa:7,versionRegistro:'0000000000000002',versionRol:revision});
+
+    await boton('Editar','.security-row-actions button');
+    await esperar('!!document.querySelector("#usuario-rol option[value=\'Operador\']")');
+    assert.equal(await evaluate('document.querySelector("#usuario-rol").value'),'empresa:7');
+    assert.equal(await evaluate('!!document.querySelector("#usuario-rol option[value=\'Administrador\']")'),false);
+    await cambiarRol('Operador');
+    await boton('Guardar cambios','dialog button');
+    await esperar('!document.querySelector("dialog") && !'+texto('Recepcion'));
+    assert.deepEqual(llamadas.filter(l=>l.ruta==='/api/usuarios/12/rol').at(-1).body,
+      {idRolEmpresa:null,versionRegistro:'0000000000000003'});
+
     await boton('Editar','.security-row-actions button');
     await evaluate('(()=>{const e=document.querySelector("#usuario-rol");e.value="Administrador";e.dispatchEvent(new Event("change",{bubbles:true}));})()');
     await boton('Guardar cambios','dialog button');
@@ -141,7 +173,7 @@ test('Usuarios e invitaciones con el build de Pages y API de prueba interceptada
     await boton('Desactivar','.security-row-actions button');
     await boton('Desactivar cuenta','dialog button');
     await esperar(texto('Estado actualizado.'));
-    assert.deepEqual(llamadas.find(l=>l.metodo==='PATCH').body,{estado:'Inactivo',versionRegistro:revision});
+    assert.deepEqual(llamadas.find(l=>l.metodo==='PATCH').body,{estado:'Inactivo',versionRegistro:'0000000000000002'});
     assert.equal(llamadas.find(l=>l.metodo==='PUT').body.versionRegistro,revision);
     assert.equal(empleado.rol,'Administrador');
 

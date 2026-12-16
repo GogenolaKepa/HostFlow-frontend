@@ -46,7 +46,7 @@ function Usuarios({ usuarioActual, onSesionActualizada }) {
   }, [filtros, recarga, permite]);
 
   const puedeEditarDatos = permite("usuarios.modificar");
-  const puedeAsignar = usuario => permite("usuarios.asignarRol") &&
+  const puedeAsignar = usuario => permite("roles.ver") &&
     usuario.rolEmpresaAsignable === true && usuario.idUsuario !== usuarioActual.idUsuario;
   const idAsignable = usuarioEditado && puedeAsignar(usuarioEditado) ? usuarioEditado.idUsuario : null;
   const valorRol = usuario => usuario.rolAcceso ? "empresa:" + usuario.rolAcceso.id : usuario.rol;

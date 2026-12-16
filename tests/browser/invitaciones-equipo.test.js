@@ -22,7 +22,7 @@ test('Usuarios e invitaciones con el build de Pages y API de prueba interceptada
   const {command,evaluate} = navegador;
   const invitada = {id,nombre:'Invitada ficticia',email:'alta@example.invalid',estado:'Pendiente',expiraEn:'2099-01-01T00:00:00.000Z'};
   const empleado = {idUsuario:12,nombre:'Operador ficticio',email:'operador@example.invalid',rol:'Operador',estado:'Activo',versionRegistro:revision};
-  const permisos = ['usuarios.asignarRol','dashboard.ver','usuarios.ver','usuarios.crear','usuarios.modificar','usuarios.estado','usuarios.restablecer'];
+  const permisos = ['roles.ver','dashboard.ver','usuarios.ver','usuarios.crear','usuarios.modificar','usuarios.estado','usuarios.restablecer'];
   const llamadas = [];
   let solicitudes = 0, habilitado = true, estado = 'Pendiente', ocupados = 2, rol = 'Administrador', errorInvitar = null;
   const esperar = async expresion => {

@@ -16,9 +16,11 @@ export function payloadHuesped(form,{emailRequerido=true}={}){
  if(!datos.nombre||!datos.apellido)throw Error('Nombre y apellido son obligatorios.');
  if((emailRequerido||datos.email)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.email))throw Error('Ingresá un email válido.');return datos;
 }
-export function huespedValido(g){return Boolean(g&&Number.isInteger(g.idHuesped)&&g.idHuesped>0&&g.idHuesped<=2147483647&&typeof g.nombre==='string'&&g.nombre.trim()&&typeof g.apellido==='string'&&g.apellido.trim()&&Object.keys(LIMITES_HUESPED).every(k=>g[k]===null||typeof g[k]==='string'));}
-export function listaHuespedesValida(data){return Array.isArray(data?.huespedes)&&data.huespedes.every(huespedValido)&&new Set(data.huespedes.map(g=>g.idHuesped)).size===data.huespedes.length;}
-export function guardadoHuespedValido(g,datos,id){
- if(!huespedValido(g)||(id&&g.idHuesped!==id))return false;
- const form=formularioDesdeHuesped(g);return Object.keys(LIMITES_HUESPED).every(k=>form[k]===datos[k]);
+export function huespedValido(g,{soloIdentidad=false}={}){return Boolean(g&&Number.isInteger(g.idHuesped)&&g.idHuesped>0&&g.idHuesped<=2147483647&&typeof g.nombre==='string'&&g.nombre.trim()&&typeof g.apellido==='string'&&g.apellido.trim()&&(soloIdentidad||Object.keys(LIMITES_HUESPED).every(k=>g[k]===null||typeof g[k]==='string')));}
+export function listaHuespedesValida(data,opciones){return Array.isArray(data?.huespedes)&&data.huespedes.every(g=>huespedValido(g,opciones))&&new Set(data.huespedes.map(g=>g.idHuesped)).size===data.huespedes.length;}
+export function guardadoHuespedValido(g,datos,id,opciones){
+ if(!huespedValido(g,opciones)||(id&&g.idHuesped!==id))return false;
+ const form=formularioDesdeHuesped(g);
+ const campos=opciones?.soloIdentidad?["nombre","apellido"]:Object.keys(LIMITES_HUESPED);
+ return campos.every(k=>form[k]===datos[k]);
 }

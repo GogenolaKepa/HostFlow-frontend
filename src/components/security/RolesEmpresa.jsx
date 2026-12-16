@@ -6,9 +6,10 @@ import { RoleBadge, SecurityDialog, SecurityFeedback } from "./SecurityUI";
 const modulo = {calendario:"Calendario", reservas:"Reservas", limpiezas:"Limpiezas",
   imagenes:"Imágenes", huespedes:"Huéspedes", notificaciones:"Notificaciones"};
 const accion = {ver:"Consultar", preferencias:"Administrar preferencias personales"};
+const etiquetas = {"reservas.modificar":"Reprogramar estadías manuales", "huespedes.modificar":"Editar nombre y apellido", "limpiezas.estado":"Cambiar estado de tareas"};
 const etiqueta = clave => {
   const permiso = clave.split(".")[1];
-  return accion[permiso] || permiso;
+  return etiquetas[clave] || accion[permiso] || permiso;
 };
 
 export default function RolesEmpresa({ cerrar }) {
@@ -58,7 +59,7 @@ export default function RolesEmpresa({ cerrar }) {
   return <section className="security-page security-users">
     <header className="section-header security-heading">
       <div><button type="button" className="secondary-button" onClick={cerrar}>Volver a Usuarios</button>
-      <h1>Roles y permisos</h1><p>Definí qué puede consultar y hacer cada integrante de tu empresa.</p></div>
+      <h1>Roles y permisos</h1><p>Definí qué puede consultar y hacer cada integrante de tu empresa. Para delegar una edición, incluí la consulta del mismo módulo.</p></div>
       {datos && <button type="button" className="primary-button" onClick={() => {
         setError(""); setBorrador({nombre:"", descripcion:"", permisos:[]});
       }}>Nuevo rol</button>}
@@ -75,7 +76,7 @@ export default function RolesEmpresa({ cerrar }) {
         {datos.roles.map(r => <tr key={r.id}><td data-label="Rol"><RoleBadge rol={r.nombre}/>
           {r.descripcion && <small className="rbac-description">{r.descripcion}</small>}</td>
           <td data-label="Estado">{r.activo ? "Activo" : "Archivado"}</td>
-          <td data-label="Permisos">{r.permisos.map(p => modulo[p.split(".")[0]] || p).join(", ") || "Cuenta propia"}</td>
+          <td data-label="Permisos">{r.permisos.map(p => (modulo[p.split(".")[0]] || p) + " · " + etiqueta(p)).join(", ") || "Cuenta propia"}</td>
           <td data-label="Acciones"><div className="rbac-actions">
             <button type="button" className="security-row-action" onClick={() => {
               setError(""); setBorrador({...r, consulta: !r.activo});

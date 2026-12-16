@@ -7,7 +7,7 @@ import DetalleHuesped from "../components/huespedes/DetalleHuesped";
 import {useBorradorProtegido,useProtectorBorradores} from '../context/BorradoresContext';
 import {huespedVacio,formularioDesdeHuesped,payloadHuesped,listaHuespedesValida,guardadoHuespedValido,filtrarHuespedes} from '../services/formularioHuesped';
 
-function Huespedes({ onVerReserva }) {
+function Huespedes({ onVerReserva, soloIdentidad = false }) {
   const permite = usePermisos();
   const {protector}=useProtectorBorradores(),envio=useRef(false),vivo=useRef(true),consulta=useRef(null),baseFormulario=useRef(huespedVacio());
   const [guardando,setGuardando]=useState(false),[bloqueado,setBloqueado]=useState(false);
@@ -58,11 +58,11 @@ function Huespedes({ onVerReserva }) {
     consulta.current?.abort();const c=new AbortController();consulta.current=c;
     try{
       const {data}=await api.get('/huespedes',{signal:c.signal});
-      if(!listaHuespedesValida(data))throw Error('Listado de huéspedes incompleto.');
+      if(!listaHuespedesValida(data, {soloIdentidad}))throw Error('Listado de huéspedes incompleto.');
       if(!c.signal.aborted&&vivo.current){setHuespedes(data.huespedes);setError('');}
     }catch{if(!c.signal.aborted&&vivo.current)setError('No se pudieron acreditar los huéspedes. Podés recargar la lista.');}
     finally{if(!c.signal.aborted&&vivo.current)setCargando(false);}
-  },[]);
+  },[soloIdentidad]);
   useEffect(()=>{vivo.current=true;obtenerHuespedes();return()=>{vivo.current=false;consulta.current?.abort();};},[obtenerHuespedes]);
   useBorradorProtegido(mostrarFormulario&&JSON.stringify(formulario)!==JSON.stringify(baseFormulario.current),guardando);
 
@@ -85,12 +85,13 @@ function Huespedes({ onVerReserva }) {
   });
   const guardarHuesped=async e=>{
     e.preventDefault();if(envio.current||bloqueado)return;setError('');setMensaje('');let datos;
-    try{datos=payloadHuesped(formulario,{emailRequerido:!idHuespedEditando||Boolean(baseFormulario.current.email)});}
+    try{datos=payloadHuesped(formulario,{emailRequerido:!soloIdentidad&&(!idHuespedEditando||Boolean(baseFormulario.current.email))});
+      if(soloIdentidad) datos={nombre:datos.nombre,apellido:datos.apellido};}
     catch(error){setError(error.message);return;}
     envio.current=true;setGuardando(true);
     try{
       const respuesta=idHuespedEditando?await api.put('/huespedes/'+idHuespedEditando,datos):await api.post('/huespedes',datos);
-      if(!guardadoHuespedValido(respuesta.data.huesped,datos,idHuespedEditando))throw Error('No se recibió confirmación completa del huésped.');
+      if(!guardadoHuespedValido(respuesta.data.huesped,datos,idHuespedEditando,{soloIdentidad}))throw Error('No se recibió confirmación completa del huésped.');
       if(!vivo.current)return;
       const g=respuesta.data.huesped;
       setHuespedes(actual=>actual.some(x=>x.idHuesped===g.idHuesped)?actual.map(x=>x.idHuesped===g.idHuesped?{...x,...g}:x):[...actual,g]);
@@ -253,7 +254,7 @@ function Huespedes({ onVerReserva }) {
               />
             </div>
 
-            <div>
+            {!soloIdentidad && <><div>
               <label htmlFor="huesped-email">
                 Email
               </label>
@@ -327,7 +328,7 @@ function Huespedes({ onVerReserva }) {
                   manejarCambio
                 }
               />
-            </div>
+            </div></>}
           </div>
 
           <div className="form-actions">
@@ -454,7 +455,7 @@ function Huespedes({ onVerReserva }) {
 
                   <td>
                     <div className="table-actions">
-                      <button
+                      {!soloIdentidad && (<button
                         className="secondary-button"
                         onClick={() =>
                           verHuesped(
@@ -463,7 +464,7 @@ function Huespedes({ onVerReserva }) {
                         }
                       >
                         Ver huésped
-                      </button>
+                      </button>)}
 
                       {permite("huespedes.modificar") && (<button
                         className="secondary-button"
@@ -586,7 +587,7 @@ function Huespedes({ onVerReserva }) {
               </div>
 
               <div className="huesped-mobile-actions">
-                <button
+                {!soloIdentidad && (<button
                   type="button"
                   className="secondary-button"
                   onClick={() =>
@@ -596,7 +597,7 @@ function Huespedes({ onVerReserva }) {
                   }
                 >
                   Ver huésped
-                </button>
+                </button>)}
 
                 {permite("huespedes.modificar") && (<button
                   type="button"

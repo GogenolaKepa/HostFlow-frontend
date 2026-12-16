@@ -3550,7 +3550,7 @@ function Dashboard({ usuario, ambitoVisual, onLogout: cerrarSesion, onSesionActu
 
 
 
-          <Huespedes
+          <Huespedes soloIdentidad={usuario.rolAcceso?.tipo === "personalizado"}
 
 
 
